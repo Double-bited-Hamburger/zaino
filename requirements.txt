@@ -3,4 +3,4 @@ python-dotenv==1.2.4
 reportlab==5.1.0
 cryptography==50.0.2
 keyring==25.7.0
-truststore==0.10.4
+truststore==0.10.5
