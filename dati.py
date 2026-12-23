@@ -340,8 +340,11 @@ def elabora(dati, oggi=None):
     compiti = estrai.compiti(dashboard, scartate=scartate)
     voti = estrai.voti(dashboard, scartate=scartate)
     eventi = estrai.assenze(dashboard, scartate=scartate)
-    lezioni = estrai.lezioni(dashboard)
+    lezioni = [l for l in estrai.lezioni(dashboard) if l.data <= oggi]  # il registro ha anche voci per i giorni futuri
     lezioni_settimana, grezzo_orario = lezioni_orario(dashboard, oggi)
+    ore_settimanali = orario.ore_settimanali(lezioni_settimana)
+    if not (grezzo_orario and grezzo_orario["fonte"] == "manuale"):  # quello scritto a mano lo sa chi l'ha scritto
+        ore_settimanali = max(filter(None, (ore_settimanali, orario.ore_firmate(lezioni))), default=None)
     statistiche = stats.per_materia(voti)
     carico = stats.carico(compiti, promemoria, oggi)
     futuri = [p for p in promemoria if p.data >= oggi]
@@ -358,6 +361,7 @@ def elabora(dati, oggi=None):
     return _json(
         {
             "studente": estrai._pulisci(_oggetto(profilo.get("alunno")).get("nominativo")).title(),
+            "nome": estrai._pulisci(_oggetto(profilo.get("alunno")).get("nome")).title(),  # per «Ciao, …»; Nuvola non lo dà
             "classe": estrai._pulisci(classe.get("desDenominazione")) + estrai._pulisci(classe.get("desSezione")),
             "scaricato": dati.get("scaricato"),
             "oggi": oggi,
@@ -386,7 +390,7 @@ def elabora(dati, oggi=None):
             "voti_per_periodo": stats.per_periodo(voti, _periodi(dashboard)),
             "consigli": stats.consigli(statistiche, [p for p in futuri if p.verifica], materie, carico, oggi),
             "carico": carico,
-            "assenze": stats.assenze(eventi, lezioni, orario.ore_settimanali(lezioni_settimana)),
+            "assenze": stats.assenze(eventi, lezioni, ore_settimanali),
             "orario": _orario(dashboard, lezioni_settimana, grezzo_orario),
             "circolari": _circolari(),
             "scartate": dict(Counter(scartate)),

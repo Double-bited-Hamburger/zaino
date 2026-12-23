@@ -38,8 +38,10 @@ def genera(pagina):
         if nuovo and precedente is not None:
             stili.append(("LINEABOVE", (0, len(righe)), (-1, len(righe)), 1, ACCENT))
         precedente = c["consegna"]
+        data = f"{GIORNI[giorno.weekday()][:3]} {giorno.day} {MESI[giorno.month - 1][:3]} {giorno.year}"
         righe.append([
-            Paragraph(f"<b>{GIORNI[giorno.weekday()][:3]} {giorno.day} {MESI[giorno.month - 1][:3]} {giorno.year}</b>" if nuovo else "", testo),
+            # La data c'è su ogni riga (chiara dopo la prima del giorno): a pagina nuova si capisce ancora per quando è.
+            Paragraph(f"<b>{data}</b>" if nuovo else data, testo if nuovo else piccolo),
             Paragraph(f"<b>{escape(c['materia'])}</b><br/><font color='#5d6678'>{escape(c['docente'] or '')}</font>", testo),
             Paragraph(escape(c["testo"]), testo),
             Paragraph("sì" if c["id"] in fatti else "no", testo),

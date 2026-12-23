@@ -23,6 +23,7 @@ NOMI_MATERIE = {
     "MATEMATICA/COMPLEMENTI DI MATEMATICA": "Matematica",
     "TEC. E PROG. DI SISTEMI INFORMATICI E TELEC.": "TPSIT",
     "SCIENZE MOTORIE E SPORTIVE": "Scienze motorie",
+    "ALTERNATIVA IRC": "Alternativa IRC",
 }
 
 # Sigle usate dai prof nei promemoria -> materia del registro. Servono quando un
@@ -30,12 +31,14 @@ NOMI_MATERIE = {
 ALIAS_MATERIE = {
     "tps": "TEC. E PROG. DI SISTEMI INFORMATICI E TELEC.",
     "tpsit": "TEC. E PROG. DI SISTEMI INFORMATICI E TELEC.",
+    "tpsi": "TEC. E PROG. DI SISTEMI INFORMATICI E TELEC.",
+    "info": "INFORMATICA",
 }
 
 import os
 import sys
 
-VERSIONE = "0.7.2"
+VERSIONE = "0.8.0"
 
 # Porta su cui gira l'app sul tuo PC (http://127.0.0.1:PORTA). L'app ascolta solo su questo dispositivo.
 PORTA = int(os.environ.get("PORT") or 8765)

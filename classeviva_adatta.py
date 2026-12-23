@@ -175,7 +175,8 @@ def converti(grezzo, oggi=None):
     scheda = grezzo.get("card") if isinstance(grezzo.get("card"), dict) else {}
     classe = next((_testo(v.get("classDesc")).split()[0] for v in _lista(grezzo.get("lezioni")) + _lista(grezzo.get("agenda")) if _testo(v.get("classDesc")).split()), "")
     profilo = {
-        "alunno": {"nominativo": " ".join(p for p in (_testo(scheda.get("lastName")), _testo(scheda.get("firstName"))) if p)},
+        "alunno": {"nominativo": " ".join(p for p in (_testo(scheda.get("lastName")), _testo(scheda.get("firstName"))) if p),
+                   "nome": _testo(scheda.get("firstName"))},
         "scheda": {"classe": {"desDenominazione": classe, "desSezione": ""}},
     }
     dashboard = {

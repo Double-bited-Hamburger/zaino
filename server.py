@@ -35,7 +35,7 @@ mimetypes.add_type("text/css", ".css")
 REGISTRO_ERRORI = (Path(config.DATI_DIR) if config.DATI_DIR else Path(__file__).parent) / "cache" / "errori.log"
 # Il tema scelto nella pagina: sul telefono serve ai widget, che si vestono allo stesso modo (notifiche.widget).
 PREFERENZE = (Path(config.DATI_DIR) if config.DATI_DIR else Path(__file__).parent) / "cache" / "preferenze.json"
-TEMI = {"auto", "chiaro", "scuro", "quaderno", "terminale", "nothing", "ultra"}
+TEMI = {"auto", "chiaro", "scuro", "quaderno", "terminale", "nothing"}
 INDIRIZZO = config.INDIRIZZO
 CONNESSIONE_SICURA = ("Connessione sicura con il registro non riuscita: controlla che data e ora del dispositivo siano giuste. "
                       "Se il browser apre il registro e Zaino no, può essere l'antivirus che controlla le connessioni HTTPS.")

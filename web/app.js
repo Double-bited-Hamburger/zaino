@@ -5,7 +5,11 @@ const GIORNI = ["domenica", "lunedì", "martedì", "mercoledì", "giovedì", "ve
 const MESI = ["gen", "feb", "mar", "apr", "mag", "giu", "lug", "ago", "set", "ott", "nov", "dic"];
 const MESI_LUNGHI = ["gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre"];
 const MINUTI_VALIDITA = 30; // oltre questa età i dati vengono riscaricati all'apertura
-const SCHEDE = ["oggi", "agenda", "compiti", "orario", "voti", "circolari", "carico", "assenze"];
+const SCHEDE = ["oggi", "agenda", "menu", "compiti", "orario", "voti", "circolari", "carico", "assenze"];
+// Nel menu in basso (o a lato) stanno solo queste tre; le altre schede si aprono da «Menu».
+const PRINCIPALI = ["oggi", "agenda", "menu"];
+const NOMI_SCHEDE = { oggi: "Oggi", agenda: "Diario", menu: "Menu", compiti: "Compiti", orario: "Orario", voti: "Voti", circolari: "Circolari",
+  carico: "Carico di lavoro", assenze: "Assenze" };
 
 let D = null; // dati elaborati dal server
 let fatti = new Set(); // id dei compiti spuntati
@@ -13,7 +17,7 @@ let scheda = "oggi";
 let ricerca = ""; // testo cercato nella scheda Compiti
 let nascondiFatti = false;
 let settimanaOrario = 0;
-let oraOrario = null; // la casella scelta nella griglia dell'orario, «data|inizio» (null = l'ora in corso)
+let oraOrario = null; // il blocco dell'orario aperto nella finestra di dettaglio, «data|inizio|fine»
 let editorOrario = null; // le righe dell'orario scritto a mano mentre lo modifichi; null = si vede la griglia
 let materiaGrafico = "";
 let simMateria = "";
@@ -41,6 +45,9 @@ const media = (v) => (v == null ? "–" : v.toLocaleString("it-IT", { minimumFra
 const dataBreve = (iso) => { const d = giorno(iso); return `${d.getDate()} ${MESI[d.getMonth()]}`; };
 const dataLunga = (iso) => { const d = giorno(iso); return `${GIORNI[d.getDay()]} ${d.getDate()} ${MESI[d.getMonth()]}`; };
 const mese = (ym) => { const [y, m] = ym.split("-").map(Number); return `${MESI[m - 1]} ${y}`; };
+// Un voto che conta meno (o più) degli altri nella media: «vale 30%».
+const pesoVoto = (v) => (v.peso == null || v.peso === 1 ? "" : `vale ${Math.round(v.peso * 100)}%`);
+const mediaVoti = (voti) => voti.reduce((t, v) => t + v.valore * v.peso, 0) / voti.reduce((t, v) => t + v.peso, 0);
 const plurale = (n, uno, molti) => `${n} ${n === 1 ? uno : molti}`;
 const tip = (html) => `data-tip="${esc(html)}"`;
 const arrotondaSu = (v) => Math.ceil(v * 4 - 1e-9) / 4;
@@ -78,18 +85,7 @@ function impostaTitolo(testo, resto = "") {
   titoloAttuale = [testo, resto];
   const sotto = resto ? `<span class="titolo-resto">${esc(resto)}</span>` : "";
   if (temaNothing()) $("#titolo").innerHTML = aPunti(testo, 3.4) + sotto;
-  // Col tema «Ultra» il titolo è composto come il fronte della lattina: riga in alto tra due trattini, nome grande e graffiato, parola azzurra spaziata, «Ultra».
-  else if (temaUltra()) $("#titolo").innerHTML = `<span class="ultra-zero" id="ultra-zero">${esc(sloganUltra())}</span>
-    <span class="wordmark">${esc(testo === "Zaino" ? "ZAINØ" : testo)}</span><span class="ultra-azzurro">Scuola</span><span class="ultra-nome">Ultra</span>${sotto}`;
   else $("#titolo").textContent = resto ? `${testo} ${resto}` : testo;
-}
-
-const temaUltra = () => document.documentElement.dataset.tema === "ultra";
-// La riga in alto del tema «Ultra», al posto dello «zero zuccheri»: i compiti scaduti non spuntati.
-function sloganUltra() {
-  if (!D || D.vuoto) return "Zero stress";
-  const n = D.compiti.filter((c) => giorniDa(c.consegna) < 0 && !fatti.has(c.id)).length;
-  return n ? `${n} ${n === 1 ? "arretrato" : "arretrati"}` : "Zero arretrati";
 }
 
 function avviso(testo, errore = false) {
@@ -312,13 +308,16 @@ function segnaVisti(schedaVista) {
   try { localStorage.setItem(chiaveVisti(), JSON.stringify(Object.fromEntries(Object.entries(visti).map(([c, s]) => [c, [...s].slice(-1500)])))); } catch {}
 }
 
-// Il numero di novità accanto al nome delle schede.
+// Il numero di novità accanto alle voci del menu principale.
+const NOVITA_IN = { agenda: ["verifiche", "compiti"], menu: ["voti", "circolari"] };
+const compitiDaFare = () => D.compiti.filter((c) => giorniDa(c.consegna) >= 0 && !fatti.has(c.id)).length;
+
 function contatoriSchede() {
   document.querySelectorAll(".tabs button").forEach((b) => {
-    const n = (VISTE_DA[b.dataset.tab] || []).reduce((t, c) => t + contaNuovi(c), 0);
+    const n = (NOVITA_IN[b.dataset.tab] || []).reduce((t, c) => t + contaNuovi(c), 0);
     b.querySelectorAll(".conta-nuovi, .conta-da-fare").forEach((el) => el.remove());
-    // Sul PC, accanto a «Compiti», quanti ne restano da fare (da oggi in poi).
-    const daFare = b.dataset.tab === "compiti" ? D.compiti.filter((c) => giorniDa(c.consegna) >= 0 && !fatti.has(c.id)).length : 0;
+    // Sul PC, accanto a «Diario», quanti compiti restano da fare (da oggi in poi).
+    const daFare = b.dataset.tab === "agenda" ? compitiDaFare() : 0;
     if (daFare) b.insertAdjacentHTML("beforeend", `<span class="conta-da-fare" aria-label="${plurale(daFare, "compito da fare", "compiti da fare")}">${daFare}</span>`);
     if (n) b.insertAdjacentHTML("beforeend", `<span class="conta-nuovi" aria-label="${n} novità">${n}</span>`);
   });
@@ -456,6 +455,81 @@ async function dividiOra(chiave, materia) {
   try { applica(await api("/api/orario", { chiave, materia })); } catch (errore) { avviso(errore.message, true); }
 }
 
+// Le ore uguali una dopo l'altra diventano un blocco solo, come in Untis; quelle con la materia da scegliere restano divise.
+function blocchiGiorno(lezioni) {
+  const firma = (l) => [l.materia, l.docenti.join(), l.aule.join(), l.stato, l.docenti_previsti.join(), l.aule_previste.join(), l.nota].join("|");
+  const divisa = (l) => Boolean(l.scelte && l.scelte.length);
+  const blocchi = [];
+  [...lezioni].sort((a, b) => a.inizio.localeCompare(b.inizio) || a.materia.localeCompare(b.materia)).forEach((l) => {
+    const prima = !divisa(l) && blocchi.find((b) => !divisa(b) && b.fine === l.inizio && firma(b) === firma(l));
+    if (prima) prima.fine = l.fine; else blocchi.push({ ...l });
+  });
+  // Le lezioni nello stesso momento si dividono la colonna.
+  blocchi.forEach((b) => {
+    const insieme = blocchi.filter((x) => x.inizio < b.fine && b.inizio < x.fine);
+    b.posto = insieme.indexOf(b);
+    b.posti = insieme.length;
+  });
+  return blocchi;
+}
+
+const lezioneInCorso = (l, adesso = oraDi(new Date())) => l.data === D.oggi && l.inizio <= adesso && adesso < l.fine && l.stato !== "annullata";
+
+// Chi c'è (o dove), e dopo, barrato, chi doveva esserci: sul telefono il barrato non ci sta e si legge nel dettaglio.
+const cambiato = (adesso, previsto) => `${esc(adesso.join(", "))}${previsto.length ? ` <s>${esc(previsto.join(", "))}</s>` : ""}`;
+
+function grigliaOrario(s, lezioni) {
+  const adesso = oraDi(new Date()), ora = minuti(adesso);
+  const da = Math.min(...lezioni.map((l) => minuti(l.inizio))), a = Math.max(...lezioni.map((l) => minuti(l.fine)));
+  // Da lunedì a venerdì ci sono sempre, anche vuoti; il sabato solo se c'è lezione.
+  const ultimo = Math.max(4, ...s.giorni.map((g) => (giorno(g).getDay() + 6) % 7));
+  const giorni = Array.from({ length: ultimo + 1 }, (_, i) => spostaGiorni(s.inizio, i));
+  const su = (hhmm) => `--da:${minuti(hhmm) - da}`;
+  const blocco = (b) => {
+    const annullata = b.stato === "annullata";
+    const classi = ["lez", b.data < D.oggi || (b.data === D.oggi && b.fine <= adesso) ? "passata" : "", lezioneInCorso(b, adesso) ? "ora" : "",
+      annullata ? "annullata" : b.variazione ? "variata" : ""].filter(Boolean).join(" ");
+    const etichetta = `${dataLunga(b.data)}, ${b.inizio}–${b.fine}: ${b.materia}${b.variazione ? ", " + b.stato : ""}`;
+    return `<button type="button" class="${classi}" style="${su(b.inizio)};--lungo:${minuti(b.fine) - minuti(b.inizio)};--posto:${b.posto};--posti:${b.posti};--tinta:${tintaMateria(b.materia)}"
+      data-cella="${b.data}|${b.inizio}|${b.fine}" aria-label="${esc(etichetta)}">
+      <span class="sigla">${esc(sigla(b.materia))}</span><span class="nome-m">${esc(b.materia)}</span>
+      ${b.docenti.length || b.docenti_previsti.length ? `<span class="chi">${cambiato(b.docenti, b.docenti_previsti)}</span>` : ""}
+      ${b.aule.length || b.aule_previste.length ? `<span class="dove">${cambiato(b.aule, b.aule_previste)}</span>` : ""}
+      ${b.variazione ? `<span class="come">${esc(b.stato)}</span>` : ""}</button>`;
+  };
+  const fasce = s.fasce.map(([inizio]) => inizio);
+  const colonna = (g) => {
+    const sue = lezioni.filter((l) => l.data === g);
+    return `<div class="untis-col${g === D.oggi ? " oggi" : ""}">${fasce.map((i) => `<i class="riga" style="${su(i)}"></i>`).join("")}
+      ${sue.length ? blocchiGiorno(sue).map(blocco).join("") : '<span class="untis-libero">libero</span>'}
+      ${g === D.oggi && ora >= da && ora <= a ? `<i class="untis-adesso" style="${su(adesso)}"></i>` : ""}</div>`;
+  };
+  return `<div class="untis" style="--giorni:${giorni.length};--totale:${a - da}">
+    <span></span>${giorni.map((g) => `<span class="untis-testa${g === D.oggi ? " oggi" : ""}">${GIORNI[giorno(g).getDay()].slice(0, 3)}<b>${giorno(g).getDate()}</b></span>`).join("")}
+    <div class="untis-ore">${fasce.map((i) => `<span style="${su(i)}">${i}</span>`).join("")}</div>${giorni.map(colonna).join("")}</div>`;
+}
+
+// La finestra di un blocco dell'orario: materia, orario, aula, docente, cosa è cambiato.
+function disegnaOra(finestra) {
+  const [g, inizio, fine] = oraOrario.split("|");
+  const qui = lezioniOrario().filter((l) => l.data === g && l.inizio >= inizio && l.fine <= fine);
+  if (!qui.length) { if (finestra.open) finestra.close(); return; }
+  finestra.innerHTML = `<div class="dett-corpo"><div class="dett-testa">
+      <h2 id="dettaglio-titolo">${maiuscola(dataLunga(g))} <span class="muted">· ${inizio}–${fine}</span></h2>
+      <button type="button" class="btn ghost solo-icona" data-chiudi-dettaglio="1" aria-label="Chiudi">${ico("x")}</button></div>
+    ${blocchiGiorno(qui).map((l) => `<div class="cella-dettaglio" style="--tinta:${tintaMateria(l.materia)}"><div>
+      ${icoMateria(l.materia)}<strong>${esc(l.materia)}</strong>${lezioneInCorso(l) ? ' <span class="tag accento">adesso</span>' : ""}${l.variazione ? ` <span class="tag${l.stato === "annullata" || l.nuova ? " bad" : ""}">${esc(l.stato)}</span>` : ""}
+      <div class="muted">${l.inizio}–${l.fine}${dettagliLezione(l) ? " · " + dettagliLezione(l) : ""}${l.variazione && dettagliVariazione(l) ? " · " + dettagliVariazione(l) : ""}</div>${sceltaDivisione(l)}</div></div>`).join("")}</div>`;
+}
+
+function apriOra(chiave) {
+  oraOrario = chiave;
+  compitoAperto = null;
+  disegnaDettaglio();
+  const finestra = $("#dettaglio");
+  if (!finestra.open) finestra.showModal();
+}
+
 function schedaOrario() {
   if (editorOrario) return vistaEditorOrario();
   const o = D.orario;
@@ -469,32 +543,10 @@ function schedaOrario() {
   const s = o.settimane[settimanaOrario];
   const lezioni = o.lezioni.filter((l) => l.data >= s.inizio && l.data <= s.fine);
   const variazioni = lezioni.filter((l) => l.variazione);
-  const adesso = oraDi(new Date());
-  const passata = (l) => l.data < D.oggi || (l.data === D.oggi && l.fine <= adesso);
-  const inCorso = (l) => l.data === D.oggi && l.inizio <= adesso && adesso < l.fine && l.stato !== "annullata";
-  // Senza una scelta si vedono i dettagli dell'ora in corso.
-  const scelta = oraOrario || (lezioni.find(inCorso) ? `${D.oggi}|${lezioni.find(inCorso).inizio}` : null);
-  const cella = (g, inizio) => {
-    const qui = lezioni.filter((l) => l.data === g && l.inizio === inizio);
-    if (!qui.length) return '<div class="cella vuota"></div>';
-    const chiave = `${g}|${inizio}`, ann = qui.every((l) => l.stato === "annullata"), varia = qui.some((l) => l.variazione);
-    const classi = ["cella", passata(qui[0]) ? "passata" : "", qui.some(inCorso) ? "ora" : "", ann ? "annullata" : varia ? "variata" : "", chiave === scelta ? "scelta" : ""].filter(Boolean).join(" ");
-    const etichetta = `${dataLunga(g)}, ${inizio}: ${qui.map((l) => l.materia + (l.variazione ? ", " + l.stato : "")).join("; ")}`;
-    return `<button type="button" class="${classi}" style="--tinta:${tintaMateria(qui[0].materia)}" data-cella="${chiave}" aria-pressed="${chiave === scelta}" aria-label="${esc(etichetta)}">
-      <span class="sigla">${esc(qui.map((l) => sigla(l.materia)).join("/"))}</span><span class="nome-m">${esc(qui.map((l) => l.materia).join(" / "))}</span>
-      <span class="cella-sotto">${varia ? esc(qui.find((l) => l.variazione).stato) : esc(qui.flatMap((l) => l.aule).join(", "))}</span>${varia ? '<i class="pallino" aria-hidden="true"></i>' : ""}</button>`;
-  };
-  const dettaglio = () => {
-    const qui = scelta ? lezioni.filter((l) => `${l.data}|${l.inizio}` === scelta) : [];
-    if (!qui.length) return '<p class="cella-dettaglio vuoto muted">Tocca un\'ora per vedere aula, docente e variazioni.</p>';
-    return qui.map((l) => `<div class="cella-dettaglio" style="--tinta:${tintaMateria(l.materia)}"><div>
-      ${icoMateria(l.materia)}<strong>${esc(l.materia)}</strong>${inCorso(l) ? ' <span class="tag accento">adesso</span>' : ""}${l.variazione ? ` <span class="tag${l.stato === "annullata" || l.nuova ? " bad" : ""}">${esc(l.stato)}</span>` : ""}
-      <div class="muted">${dataLunga(l.data).replace(/^./, (c) => c.toUpperCase())} · ${l.inizio}–${l.fine}${dettagliLezione(l) ? " · " + dettagliLezione(l) : ""}${l.variazione && dettagliVariazione(l) ? " · " + dettagliVariazione(l) : ""}</div>${sceltaDivisione(l)}</div></div>`).join("");
-  };
   const t = new Date(o.scaricato);
   const manuale = o.fonte === "manuale";
   const fonte = manuale ? "il tuo orario, scritto a mano"
-    : `orario letto da WebUntis ${quando(o.scaricato) === "oggi" ? "oggi" : "il " + dataBreve(o.scaricato)} alle ${String(t.getHours()).padStart(2, "0")}:${String(t.getMinutes()).padStart(2, "0")}`;
+    : `orario letto da WebUntis ${quando(o.scaricato) === "oggi" ? "oggi" : "il " + dataBreve(o.scaricato)} alle ${oraDi(t)}`;
   const doppie = lezioni.some((l) => l.scelte && l.scelte.length);
   return `<div class="barra-azioni">
       <div class="segmenti" role="group" aria-label="Settimana">${o.settimane.map((x, i) => `<button type="button" class="btn small${i === settimanaOrario ? "" : " ghost"}" data-settimana="${i}">${i === 0 ? "Questa settimana" : i === 1 ? "Prossima" : "Dal " + dataBreve(x.inizio)}</button>`).join("")}</div>
@@ -504,13 +556,8 @@ function schedaOrario() {
     <p class="sub" style="margin:0 0 12px">Dal ${dataBreve(s.inizio)} al ${dataBreve(s.fine)}${manuale ? "" : ` · ${variazioni.length ? plurale(variazioni.length, "variazione", "variazioni") : "nessuna variazione"}`} · ${fonte}</p>
     ${doppie ? `<p class="note" style="margin:-4px 0 12px">Alcune ore mettono insieme due materie: tocca l'ora e scegli quale è davvero, così la griglia, la scheda Oggi e il PDF tornano giusti.</p>` : ""}
     <div class="orario-layout"><div>
-      ${titolo("La settimana", "tocca un'ora per i dettagli", "agenda")}
-      <div class="box pad"><div class="griglia-orario" style="--giorni:${s.giorni.length}">
-        <span></span>${s.giorni.map((g) => `<span class="testa-giorno${g === D.oggi ? " oggi" : ""}">${GIORNI[giorno(g).getDay()].slice(0, 3)}<b>${giorno(g).getDate()}</b></span>`).join("")}
-        ${s.fasce.map(([inizio, fine]) => `<span class="ora-fascia${s.giorni.includes(D.oggi) && inizio <= adesso && adesso < fine ? " ora" : ""}"><b>${inizio}</b><small>${fine}</small><i>${inizio.slice(0, 2)}</i></span>${s.giorni.map((g) => cella(g, inizio)).join("")}`).join("")}
-      </div>
-      ${dettaglio()}
-      <div class="legenda-orario"><span class="l-ora">adesso</span><span class="l-var">variazione</span><span class="l-ann">annullata</span></div></div>
+      ${grigliaOrario(s, lezioni)}
+      <div class="legenda-orario"><span class="l-ora">adesso</span><span class="l-var">variazione</span><span class="l-ann">annullata</span><span class="l-tocca">tocca un'ora per i dettagli</span></div>
     </div><div>
       ${manuale ? `${titolo("Variazioni", "", "avviso")}${vuotoBox("pensa", "L'orario scritto a mano non ha supplenze né ore annullate: quelle arrivano solo da WebUntis.")}` : `
       ${titolo("Cosa cambia", variazioni.length ? plurale(variazioni.length, "variazione", "variazioni") : "", "avviso")}
@@ -519,7 +566,6 @@ function schedaOrario() {
     </div></div>`;
 }
 
-// Gli impegni di ogni giorno, per il calendario dell'Agenda: verifiche, altri promemoria, compiti e variazioni d'orario.
 function impegniPerGiorno() {
   const m = new Map(), di = (iso) => { if (!m.has(iso)) m.set(iso, { verifiche: [], promemoria: [], compiti: [], variazioni: [] }); return m.get(iso); };
   D.promemoria.forEach((p) => di(p.data)[p.verifica ? "verifiche" : "promemoria"].push(p));
@@ -571,17 +617,12 @@ function schedaAgenda() {
   const verifiche = D.promemoria.filter((p) => p.verifica && giorniDa(p.data) >= 0), altri = D.promemoria.filter((p) => !p.verifica && giorniDa(p.data) >= 0);
   const variazioni = lezioniOrario().filter((l) => l.variazione && giorniDa(l.data) >= 0);
   const futuri = D.compiti.filter((c) => giorniDa(c.consegna) >= 0);
-  const daFare = futuri.filter((c) => !fatti.has(c.id)).length;
+  const daFare = compitiDaFare();
   const urgenti = D.consigli.filter((c) => c.livello !== "info").slice(0, 3);
   if (!giornoAgenda) giornoAgenda = D.oggi;
   const impegni = impegniPerGiorno();
   // Sul PC il calendario a sinistra e il giorno scelto a destra; sul telefono uno sotto l'altro. Gli elenchi completi restano, chiusi, in fondo.
-  return `<div class="cards">
-      ${tessera(verifiche.length, "verifiche in arrivo", "", "", "bandiera")}
-      ${tessera(daFare, "compiti da fare", "", "", "compiti")}
-      ${tessera(variazioni.length, "variazioni d'orario", "", "", "avviso")}
-      ${tessera(media(D.media_generale), "media generale", "", "", "media")}
-    </div>
+  return `
     <div class="agenda-griglia"><div class="agenda-colonna">${calendarioMese(impegni)}</div>
       <div class="agenda-colonna agenda-destra"><div>${giornoScelto(impegni)}</div>${urgenti.length ? `<div>${titolo("Da tenere d'occhio", "", "avviso")}${listaConsigli(urgenti)}</div>` : ""}</div></div>
     <div class="sezioni">
@@ -785,7 +826,9 @@ function schedaCompiti() {
 
 // La finestra di dettaglio di un compito: testo intero, etichette, chi l'ha assegnato, «Copia» e la spunta.
 function disegnaDettaglio() {
-  const c = compitoAperto && trovaCompito(compitoAperto), finestra = $("#dettaglio");
+  const finestra = $("#dettaglio");
+  if (oraOrario) return disegnaOra(finestra);
+  const c = compitoAperto && trovaCompito(compitoAperto);
   if (!c) { if (finestra.open) finestra.close(); return; }
   const fatto = fatti.has(c.id), et = etichetteCompito(c.testo);
   const assegnato = [c.assegnato && c.assegnato !== c.consegna ? `assegnato ${dataLunga(c.assegnato)}` : "", c.docente ? `da ${esc(c.docente)}` : ""].filter(Boolean).join(" ");
@@ -801,6 +844,7 @@ function disegnaDettaglio() {
 
 function apriCompito(id) {
   compitoAperto = id;
+  oraOrario = null;
   disegnaDettaglio();
   const finestra = $("#dettaglio");
   if (!finestra.open) finestra.showModal();
@@ -847,7 +891,7 @@ function testoMinimo(s) {
 function simulatore() {
   const tutte = [...new Set([...D.materie, ...D.statistiche.map((s) => s.materia)])].sort();
   if (!tutte.includes(simMateria)) simMateria = (D.statistiche[0] || {}).materia || tutte[0] || "";
-  const base = Object.fromEntries(D.statistiche.map((s) => [s.materia, { somma: s.somma, n: s.numero }]));
+  const base = Object.fromEntries(D.statistiche.map((s) => [s.materia, { somma: s.somma, n: s.peso }]));  // n: somma dei pesi
   const conVoti = (lista) => {
     const o = JSON.parse(JSON.stringify(base));
     lista.forEach((x) => { const m = (o[x.materia] ||= { somma: 0, n: 0 }); m.somma += x.voto; m.n += 1; });
@@ -968,8 +1012,8 @@ function schedaVoti() {
   if (!materieConVoti.includes(materiaGrafico)) materiaGrafico = "";
   const scelti = D.voti.filter((v) => !materiaGrafico || v.materia === materiaGrafico);
   const punti = scelti.map((v) => ({ t: giorno(v.data), y: v.valore, tip: `<b>${esc(v.materia)}: ${esc(v.codice)}</b><br>${dataLunga(v.data)}${v.tipo ? " · " + esc(v.tipo) : ""}` }));
-  let somma = 0;
-  const progressiva = scelti.map((v, i) => ({ t: giorno(v.data), y: (somma += v.valore) / (i + 1) }));
+  let somma = 0, pesi = 0;
+  const progressiva = scelti.map((v) => ({ t: giorno(v.data), y: (somma += v.valore * v.peso) / (pesi += v.peso) }));
   const nelTempo = scelti.length ? segnaposto((w) => andamento(w, punti, materiaGrafico ? null : progressiva)) : '<p class="muted">Ancora nessun voto.</p>';
 
   const distribuzione = D.voti.length ? segnaposto((w) => colonne(w, D.distribuzione.map((d) => ({
@@ -995,11 +1039,11 @@ function schedaVoti() {
   const tutti = [...D.voti, ...fuori].sort((a, b) => (a.data < b.data ? 1 : a.data > b.data ? -1 : 0));
   const elenco = `<div class="box"><table><thead><tr><th>Data</th><th>Materia</th><th class="n">Voto</th><th>Tipo</th><th>Prova</th></tr></thead><tbody>
     ${tutti.map((v) => `<tr><td class="when">${dataBreve(v.data)}</td><td>${puntoNuovo(!v.fuori && nuovo("voti", chiaveVoto(v)))}<strong>${esc(v.materia)}</strong><div class="muted">${esc(v.docente)}</div></td>
-      <td class="n ${!v.fuori && v.valore < D.sufficienza ? "bad" : ""}"><strong>${esc(v.codice)}</strong>${v.fuori ? '<div><span class="tag">non fa media</span></div>' : ""}</td><td>${esc(v.tipo) || "—"}</td><td class="muted">${esc(v.descrizione)}</td></tr>`).join("")}
+      <td class="n ${!v.fuori && v.valore < D.sufficienza ? "bad" : ""}"><strong>${esc(v.codice)}</strong>${v.fuori ? '<div><span class="tag">non fa media</span></div>' : pesoVoto(v) ? `<div><span class="tag">${pesoVoto(v)}</span></div>` : ""}</td><td>${esc(v.tipo) || "—"}</td><td class="muted">${esc(v.descrizione)}</td></tr>`).join("")}
     </tbody></table></div>${fuori.length ? '<p class="note">I voti segnati «non fa media» (giudizi senza numero o voti esclusi dal docente) non entrano in medie e grafici.</p>' : ""}`;
   const recenti = tutti.filter((v) => !v.fuori).slice(0, 5);
   const ultimi = recenti.length ? `<div class="box"><ul class="ultimi-voti">${recenti.map((v) => `<li><span class="voto${v.valore < D.sufficienza ? " sotto" : ""}">${esc(v.codice)}</span>
-      <div>${puntoNuovo(nuovo("voti", chiaveVoto(v)))}<strong>${esc(v.materia)}</strong><div class="muted">${[v.tipo, dataLunga(v.data)].filter(Boolean).map(esc).join(" · ")}</div></div></li>`).join("")}</ul></div>`
+      <div>${puntoNuovo(nuovo("voti", chiaveVoto(v)))}<strong>${esc(v.materia)}</strong><div class="muted">${[v.tipo, dataLunga(v.data), pesoVoto(v)].filter(Boolean).map(esc).join(" · ")}</div></div></li>`).join("")}</ul></div>`
     : vuotoBox("pensa", "Ancora nessun voto.");
 
   // Due colonne sul PC (a sinistra cosa fare e le materie, a destra simulatore e ultimi voti), una sola sul telefono.
@@ -1126,7 +1170,7 @@ function schedaAssenze() {
     : `<p class="previsione bad">Al ritmo di adesso arrivi a fine anno con circa ${a.previsione} ore perse: oltre il limite di ${a.limite_ore}.</p>`;
   const limite = `<div class="box pad limite">${misuraAssenze()}
     ${previsione}
-    <p class="note">Il limite è il 25% del monte ore annuale, ${a.ore_dall_orario ? `calcolato sulle ${a.ore_settimanali} ore settimanali del tuo orario per 33 settimane` : "stimato in 32 ore per 33 settimane: puoi cambiare la stima in config.py"}. Finora sono state svolte ${a.ore_svolte} ore di lezione${a.percentuale == null ? "" : `: ne hai perse il ${num(a.percentuale)}%`}.
+    <p class="note">Il limite è il 25% del monte ore annuale, ${a.ore_dall_orario ? `calcolato su ${a.ore_settimanali} ore a settimana (da orario e registro) per 33 settimane` : "stimato in 32 ore per 33 settimane: puoi cambiare la stima in config.py"}. Finora sono state svolte ${a.ore_svolte} ore di lezione${a.percentuale == null ? "" : `: ne hai perse il ${num(a.percentuale)}%`}.
     ${a.eventi_senza_ore ? ` Per ${plurale(a.eventi_senza_ore, "evento", "eventi")} le ore non si possono ricavare dal registro e non sono contate.` : ""}</p></div>`;
   const recenti = a.eventi.slice().reverse();
   const daGiust = recenti.filter((e) => e.da_giustificare);
@@ -1250,101 +1294,87 @@ const titolo = (testo, destra = "", icona = "") => {
   return destra ? `<h2 class="con-destra">${i}${testo}<span class="h2-destra">${destra}</span></h2>` : `<h2>${i}${testo}</h2>`;
 };
 
-// Un riquadro della plancia di Oggi: titolo con icona, una nota a destra e «Apri» che porta alla scheda completa.
-// «largo»: compare solo quando la scheda è larga (PC); «doppio»: occupa due colonne.
-function riquadro({ id, icona, titolo: testo, nota = "", vai = "", corpo, largo = false, doppio = false }) {
-  const classi = ["tile", largo ? "largo" : "", doppio ? "doppio" : ""].filter(Boolean).join(" ");
+// Un riquadro di Oggi: titolo con icona, una nota a destra e «Apri» che porta alla pagina completa.
+function riquadro({ id, icona, titolo: testo, nota = "", vai = "", corpo, intero = false }) {
   const apri = vai ? `<button type="button" class="link apri" data-vai="${vai}">Apri${ico("freccia")}</button>` : "";
-  return `<section class="${classi}" data-tile="${id}"><h2>${ico(icona)}<span class="tile-titolo">${testo}</span>${nota ? `<span class="h2-destra">${nota}</span>` : ""}${apri}</h2>${corpo}</section>`;
+  return `<section class="tile${intero ? " intero" : ""}" data-tile="${id}"><h2>${ico(icona)}<span class="tile-titolo">${testo}</span>${nota ? `<span class="h2-destra">${nota}</span>` : ""}${apri}</h2>${corpo}</section>`;
 }
 
-// Le materie con la loro media e gli ultimi voti in un colpo d'occhio (plancia).
-function miniMaterie() {
-  const st = D.statistiche;
-  if (!st.length) return vuotoBox("pensa", "Ancora nessun voto.");
-  return `<div class="box"><ul class="mini-materie">${st.map((s) => `<li class="${s.insufficiente ? "insuff" : ""}">
-    <span class="nome">${icoMateria(s.materia)}<span title="${esc(s.materia)}">${esc(s.materia)}</span></span>${sparkVoti(s.materia) || "<span></span>"}
-    <b class="${s.insufficiente ? "bad" : ""}">${media(s.media)}</b></li>`).join("")}</ul></div>`;
-}
+// Un numero di «Come va»: un tocco porta alla pagina da cui arriva.
+const numeroOggi = (valore, etichetta, vai, classe = "") =>
+  `<button type="button" class="num-oggi ${classe}" data-vai="${vai}"><b>${grande(String(valore), 4)}</b><span>${etichetta}</span></button>`;
 
-// Il mese in corso in piccolo: un puntino per impegno; un tocco apre il giorno nell'Agenda.
-function miniMese(impegni) {
-  const base = giorno(D.oggi), primo = new Date(base.getFullYear(), base.getMonth(), 1);
-  const giorniMese = new Date(primo.getFullYear(), primo.getMonth() + 1, 0).getDate(), vuoti = (primo.getDay() + 6) % 7;
-  const celle = Array(vuoti).fill('<span class="giorno-cal fuori"></span>');
-  for (let g = 1; g <= giorniMese; g++) {
-    const iso = isoDi(new Date(primo.getFullYear(), primo.getMonth(), g)), x = impegni.get(iso);
-    const tipi = x ? [...x.verifiche.map(() => "v"), ...x.variazioni.map(() => "x"), ...x.compiti.map((c) => (fatti.has(c.id) ? "c fatto" : "c"))] : [];
-    const classe = [iso === D.oggi ? "oggi" : "", iso < D.oggi ? "passato" : "", (new Date(primo.getFullYear(), primo.getMonth(), g).getDay() + 6) % 7 > 4 ? "festivo" : ""].filter(Boolean).join(" ");
-    celle.push(`<button type="button" class="giorno-cal ${classe}" data-apri-giorno="${iso}" aria-label="${esc(dataLunga(iso) + (tipi.length ? `: ${plurale(tipi.length, "impegno", "impegni")}` : ""))}">
-      <span class="num">${g}</span><span class="cal-punti">${tipi.slice(0, 4).map((t) => `<i class="${t}"></i>`).join("")}</span></button>`);
-  }
-  return `<div class="box pad mini-mese"><div class="cal-griglia">${["L", "M", "M", "G", "V", "S", "D"].map((g) => `<span class="cal-testa">${g}</span>`).join("")}${celle.join("")}</div></div>`;
-}
+const righeCompiti = (lista) => `<div class="box"><ul class="todo righe">${lista.map((c) => `<li class="${fatti.has(c.id) ? "fatto" : ""}"><label>
+  <input type="checkbox" data-id="${c.id}" ${fatti.has(c.id) ? "checked" : ""}>
+  <span>${puntoNuovo(nuovo("compiti", c.id))}${icoMateria(c.materia)}<strong>${esc(c.materia)}</strong><small>${esc(c.testo)}</small></span></label></li>`).join("")}</ul></div>`;
 
-// Le ultime circolari (solo se il profilo le ha).
-function miniCircolari() {
-  const elenco = ((D.circolari && D.circolari.elenco) || []).slice(0, 4);
-  if (!elenco.length) return vuotoBox("pensa", "Nessuna circolare ancora scaricata.");
-  return `<div class="box"><ul class="mini-circolari">${elenco.map((c) => {
-    const link = (c.allegati && c.allegati[0] && c.allegati[0].url) || c.link;
-    return `<li>${puntoNuovo(nuovo("circolari", String(c.id)))}<a href="${esc(link)}" target="_blank" rel="noopener">${esc(c.titolo)}</a>
-      <span class="muted">${c.numero ? `n. ${c.numero} · ` : ""}${c.data ? quando(c.data) : ""}${perMiaClasse(c) ? " · la tua classe" : ""}</span></li>`;
+function righeVerifiche(lista) {
+  return `<div class="box"><ul class="righe">${lista.map((p) => {
+    const n = giorniDa(p.data);
+    return `<li><div><strong>${puntoNuovo(nuovo("verifiche", chiaveVerifica(p)))}${icoMateria(p.materia)}${esc(p.materia) || "Verifica"}</strong>
+      <small>${[esc(p.testo), esc(p.orario)].filter(Boolean).join(" · ")}</small></div>
+      <span class="quanto${n <= 1 ? " bad" : ""}">${n === 0 ? "oggi" : n === 1 ? "domani" : dataLunga(p.data)}</span></li>`;
   }).join("")}</ul></div>`;
 }
 
 function schedaOggi() {
   const lezioni = lezioniOrario().filter((l) => l.data === D.oggi).sort((a, b) => (a.inizio < b.inizio ? -1 : a.inizio > b.inizio ? 1 : 0));
   const prossimo = prossimoGiornoDiScuola();
+  const perQuando = giorniDa(prossimo) === 1 ? "domani" : dataLunga(prossimo);
   const perOggi = D.compiti.filter((c) => c.consegna === D.oggi && !fatti.has(c.id));
   const perProssimo = D.compiti.filter((c) => c.consegna === prossimo);
   const fattiProssimo = perProssimo.filter((c) => fatti.has(c.id)).length;
   const future = verificheFuture().sort((a, b) => (a.data < b.data ? -1 : 1));
-  const verifiche = future.filter((p) => giorniDa(p.data) <= 7);
+  const questaSettimana = future.filter((p) => giorniDa(p.data) <= 7).length;
+  // Cosa mettere nello zaino: le materie del prossimo giorno di scuola, nell'ordine delle ore.
+  const materie = [...new Set(lezioniOrario().filter((l) => l.data === prossimo && l.stato !== "annullata")
+    .sort((a, b) => (a.inizio < b.inizio ? -1 : 1)).map((l) => l.materia))];
   const nuoviVoti = D.voti.filter((v) => giorniDa(v.data) >= -3).sort((a, b) => (a.data < b.data ? 1 : -1));
   const conVoto = nuoviVoti.filter((v) => v.valore != null);
-  const daFare = D.compiti.filter((c) => giorniDa(c.consegna) >= 0 && !fatti.has(c.id)).length;
-  const gg = future.length ? giorniDa(future[0].data) : null;
-  const d = giorno(D.oggi);
-  const titoloProssimo = giorniDa(prossimo) === 1 ? "Per domani" : `Per ${dataLunga(prossimo)}`;
-  const impegni = impegniPerGiorno(), di = (iso) => impegni.get(iso) || { verifiche: [], promemoria: [], compiti: [], variazioni: [] };
+  const assenze = D.assenze;
+  const votiRecenti = `<div class="box"><ul class="ultimi-voti">${nuoviVoti.map((v) => `<li><span class="voto${v.valore != null && v.valore < D.sufficienza ? " sotto" : ""}">${esc(v.codice)}</span>
+    <div>${puntoNuovo(nuovo("voti", chiaveVoto(v)))}<strong>${esc(v.materia)}</strong><div class="muted">${[dataBreve(v.data), pesoVoto(v)].filter(Boolean).join(" · ")}</div></div></li>`).join("")}</ul></div>`;
 
-  const elencoVerifiche = verifiche.length ? `<div class="box"><ul class="consigli">${verifiche.map((p) => { const n = giorniDa(p.data); return `<li class="${n <= 1 ? "critico" : "attenzione"}">
-      <span class="icona conto" aria-hidden="true">${n === 0 ? "<small>oggi</small>" : `<b>${n}</b><small>${n === 1 ? "giorno" : "giorni"}</small>`}</span>
-      <div>${puntoNuovo(nuovo("verifiche", chiaveVerifica(p)))}${icoMateria(p.materia)}<strong>${esc(p.materia)}</strong> <span class="muted">· ${dataLunga(p.data)}${p.orario ? " · " + esc(p.orario) : ""} · ${quando(p.data)}</span><div class="muted">${esc(p.testo)}</div></div></li>`; }).join("")}</ul></div>`
-    : vuotoBox("festa", "Nessuna verifica in vista.");
-  const votiRecenti = `<div class="cards oggi-voti">${nuoviVoti.map((v) => tessera(esc(v.codice), `${puntoNuovo(nuovo("voti", chiaveVoto(v)))}${esc(v.materia)} · ${dataBreve(v.data)}`, v.valore < D.sufficienza ? "bad" : "ok",
-    v.valore == null ? "" : barra(v.valore / 10, v.valore < D.sufficienza ? "basso" : "alto"))).join("")}</div>`;
-  const giorni14 = Array.from({ length: 14 }, (_, i) => spostaGiorni(D.oggi, i));
-  const pieni = giorni14.filter((g) => giornoPieno(di(g))).length;
-
-  // I riquadri nell'ordine in cui si leggono sul telefono; sul PC la griglia li affianca (style.css, «.plancia»).
   const riquadri = [
-    D.orario ? riquadro({ id: "adesso", icona: "sveglia", titolo: "Adesso", vai: "orario", corpo: riquadroAdesso(lezioni), doppio: true }) : "",
-    lezioni.length ? riquadro({ id: "orario", icona: "orario", titolo: "Orario di oggi", nota: riassuntoGiornata(lezioni), vai: "orario", corpo: giornata(lezioni) }) : "",
-    perOggi.length ? riquadro({ id: "oggi", icona: "avviso", titolo: `Da consegnare oggi <span class="tag bad">non spuntati</span>`, vai: "compiti", corpo: listaCompiti(perOggi, "") }) : "",
-    riquadro({ id: "domani", icona: "compiti", titolo: titoloProssimo, nota: perProssimo.length ? `${fattiProssimo} di ${perProssimo.length} fatti` : "", vai: "compiti",
-      corpo: listaCompiti(perProssimo, "Niente da consegnare.", perProssimo.length ? `<div class="box-barra">${barra(fattiProssimo / perProssimo.length, "fatti")}</div>` : "") }),
-    riquadro({ id: "verifiche", icona: "bandiera", titolo: "Verifiche nei prossimi 7 giorni", vai: "agenda", corpo: elencoVerifiche }),
+    riquadro({ id: "come-va", icona: "media", titolo: "Come va", intero: true, corpo: `<div class="box pad riepilogo">
+      ${numeroOggi(media(D.media_generale), "media generale", "voti", D.media_generale != null && D.media_generale < D.sufficienza ? "principale bad" : "principale")}
+      ${numeroOggi(perProssimo.length - fattiProssimo, `da fare per ${perQuando}`, "agenda")}
+      ${numeroOggi(questaSettimana, questaSettimana === 1 ? "verifica in 7 giorni" : "verifiche in 7 giorni", "agenda")}
+      ${assenze ? numeroOggi(Math.max(0, assenze.ore_rimaste), "ore di assenza rimaste", "assenze", assenze.ore_rimaste <= 0 ? "bad" : "") : ""}</div>` }),
+    lezioni.length ? riquadro({ id: "adesso", icona: "sveglia", titolo: "Adesso", vai: "orario", corpo: riquadroAdesso(lezioni) }) : "",
+    lezioni.length ? riquadro({ id: "orario", icona: "orario", titolo: "Orario di oggi", nota: riassuntoGiornata(lezioni), corpo: giornata(lezioni) }) : "",
+    perOggi.length ? riquadro({ id: "oggi", icona: "avviso", titolo: `Da consegnare oggi <span class="tag bad">non spuntati</span>`, corpo: righeCompiti(perOggi) }) : "",
+    riquadro({ id: "domani", icona: "compiti", titolo: `Per ${perQuando}`, nota: perProssimo.length ? `${fattiProssimo} di ${perProssimo.length} fatti` : "", vai: "compiti",
+      corpo: perProssimo.length ? righeCompiti(perProssimo) : vuotoBox("felice", "Niente da consegnare.") }),
+    riquadro({ id: "verifiche", icona: "bandiera", titolo: "Prossime verifiche", vai: "agenda",
+      corpo: future.length ? righeVerifiche(future.slice(0, 4)) : vuotoBox("festa", "Nessuna verifica in vista.") }),
+    materie.length ? riquadro({ id: "zaino", icona: "compiti", titolo: `Prepara lo zaino per ${perQuando}`, vai: "orario",
+      corpo: `<div class="box pad materie-domani">${materie.map((m) => `<span>${icoMateria(m)}${esc(m)}</span>`).join("")}</div>` }) : "",
     nuoviVoti.length ? riquadro({ id: "voti", icona: "stelline", titolo: "Voti degli ultimi giorni", vai: "voti",
-      nota: conVoto.length > 1 ? "media " + num(Math.round((conVoto.reduce((t, v) => t + v.valore, 0) / conVoto.length) * 10) / 10) : "", corpo: votiRecenti }) : "",
-    // Da qui in giù solo sul PC: il resto delle schede in piccolo.
-    riquadro({ id: "carico", icona: "carico", titolo: "Prossimi 14 giorni", nota: pieni ? plurale(pieni, "giorno pieno", "giorni pieni") : "", vai: "carico", largo: true, doppio: true,
-      corpo: `<div class="box pad"><div class="quattordici">${giorni14.map((g) => casella14(g, di)).join("")}</div>${legenda([["Compiti", "var(--series-1)"], ["Verifiche", "var(--series-2)"]])}</div>` }),
-    riquadro({ id: "materie", icona: "voti", titolo: "Le tue materie", nota: D.media_generale != null ? "media " + media(D.media_generale) : "", vai: "voti", largo: true, corpo: miniMaterie() }),
-    riquadro({ id: "cosa-fare", icona: "lampadina", titolo: "Cosa fare adesso", vai: "voti", largo: true, corpo: azioniVoti() }),
-    riquadro({ id: "mese", icona: "agenda", titolo: maiuscola(MESI_LUNGHI[d.getMonth()]), nota: "tocca un giorno", vai: "agenda", largo: true, corpo: miniMese(impegni) }),
-    D.assenze ? riquadro({ id: "assenze", icona: "assenze", titolo: "Assenze", vai: "assenze", largo: true, corpo: `<div class="box pad limite">${misuraAssenze()}</div>` }) : "",
-    D.circolari ? riquadro({ id: "circolari", icona: "circolari", titolo: "Ultime circolari", vai: "circolari", largo: true, corpo: miniCircolari() }) : "",
+      nota: conVoto.length > 1 ? "media " + num(Math.round(mediaVoti(conVoto) * 10) / 10) : "", corpo: votiRecenti }) : "",
   ];
-  return `<p class="oggi-data">${GIORNI[d.getDay()]} ${d.getDate()} ${MESI_LUNGHI[d.getMonth()]}</p>
-    <div class="cards oggi-numeri">
-      ${tessera(daFare, "compiti da fare", "", "", "compiti")}
-      ${tessera(verifiche.length, "verifiche nei prossimi 7 giorni", "", "", "bandiera")}
-      ${tessera(gg == null ? "–" : gg === 0 ? "oggi" : gg === 1 ? "domani" : `${gg} gg`, "alla prossima verifica", gg != null && gg <= 2 ? "bad" : "", "", "sveglia")}
-      ${tessera(media(D.media_generale), "media generale", D.media_generale != null && D.media_generale < D.sufficienza ? "bad" : "", "", "media")}
-    </div>
-    <div class="plancia">${riquadri.join("")}</div>`;
+  return `<div class="plancia">${riquadri.join("")}</div>`;
+}
+
+/* ---------- menu ---------- */
+
+const opzioniTema = () => Object.entries(TEMI).map(([k, nome]) => `<option value="${k}"${k === temaScelto ? " selected" : ""}>${nome}</option>`).join("");
+
+function schedaMenu() {
+  const a = D.assenze, daFare = compitiDaFare();
+  const voci = [
+    { vai: "voti", icona: "voti", nome: "Voti", sotto: D.media_generale != null ? "media " + media(D.media_generale) : "ancora nessuno", novita: contaNuovi("voti") },
+    { vai: "orario", icona: "orario", nome: "Orario", sotto: "la settimana" },
+    { vai: "compiti", icona: "compiti", nome: "Tutti i compiti", sotto: `${daFare} da fare` },
+    D.circolari ? { vai: "circolari", icona: "circolari", nome: "Circolari", sotto: "della scuola", novita: contaNuovi("circolari") } : null,
+    { vai: "assenze", icona: "assenze", nome: "Assenze", sotto: a ? (a.ore_rimaste > 0 ? `ancora ${plurale(a.ore_rimaste, "ora", "ore")}` : "limite raggiunto") : "" },
+    { vai: "carico", icona: "carico", nome: "Carico di lavoro", sotto: "prossimi 14 giorni" },
+  ].filter(Boolean);
+  const dentro = (v) => `${ico(v.icona)}<strong>${v.nome}</strong><span class="muted">${v.sotto}</span>${v.novita ? `<span class="conta-nuovi" aria-label="${v.novita} novità">${v.novita}</span>` : ""}`;
+  return `<div class="griglia-menu">${voci.map((v) => `<button type="button" class="voce-menu" data-vai="${v.vai}">${dentro(v)}</button>`).join("")}
+      <a class="voce-menu" href="/api/esporta-compiti" target="_blank" rel="noopener">${dentro({ icona: "scarica", nome: "Scarica PDF", sotto: "tutti i compiti" })}</a>
+      ${$("#apri-profili").hidden ? "" : `<button type="button" class="voce-menu" data-apri-profili="1">${dentro({ icona: "profili", nome: "Profili", sotto: "account e telefono" })}</button>`}</div>
+    <label class="tema-menu"><span>Tema</span><select data-scegli-tema="1">${opzioniTema()}</select></label>`;
 }
 
 /* ---------- ricerca nei compiti ---------- */
@@ -1440,7 +1470,7 @@ async function copiaCalendario() {
   setTimeout(() => { if ($("#cal-copia")) $("#cal-copia").innerHTML = `${ico("copia")}Copia`; }, 2000);
 }
 
-const CONTENUTO = { oggi: schedaOggi, agenda: schedaAgenda, compiti: schedaCompiti, orario: schedaOrario, voti: schedaVoti, circolari: schedaCircolari, carico: schedaCarico, assenze: schedaAssenze };
+const CONTENUTO = { oggi: schedaOggi, agenda: schedaAgenda, menu: schedaMenu, compiti: schedaCompiti, orario: schedaOrario, voti: schedaVoti, circolari: schedaCircolari, carico: schedaCarico, assenze: schedaAssenze };
 
 /* ---------- circolari ---------- */
 
@@ -1475,17 +1505,39 @@ function schedaCircolari() {
 
 /* ---------- disegno e interazione ---------- */
 
+const foglio = () => document.documentElement.hasAttribute("data-foglio");
+
+// La riga sopra la pagina. Col «Foglio» dice dove sei; gli altri temi tengono «Zaino di …».
+function intestazione() {
+  const t = new Date(D.scaricato), d = giorno(D.oggi);
+  const aggiornato = `aggiornato ${quando(D.scaricato) === "oggi" ? "" : `il ${dataBreve(D.scaricato)} `}alle ${oraDi(t)}`;
+  const classe = D.classe ? `Classe ${D.classe} · ` : "";
+  if (!foglio()) {
+    impostaTitolo("Zaino", D.studente ? "di " + D.studente : "");
+    $("#aggiornato").textContent = classe + aggiornato;
+    return;
+  }
+  impostaTitolo(scheda !== "oggi" ? NOMI_SCHEDE[scheda] : D.nome ? `Ciao, ${D.nome}` : "Oggi");
+  $("#aggiornato").textContent = scheda === "oggi" ? `${maiuscola(GIORNI[d.getDay()])} ${d.getDate()} ${MESI_LUNGHI[d.getMonth()]} · ${aggiornato}`
+    : scheda === "agenda" ? "Compiti, verifiche e lezioni, giorno per giorno" : classe + aggiornato;
+}
+
 function mostra() {
-  document.querySelectorAll(".tabs button").forEach((b) => b.setAttribute("aria-selected", b.dataset.tab === scheda));
+  const voce = PRINCIPALI.includes(scheda) ? scheda : "menu";
+  document.querySelectorAll(".tabs button").forEach((b) => b.setAttribute("aria-selected", b.dataset.tab === voce));
+  $("#app").dataset.pagina = scheda;
   SCHEDE.forEach((s) => { $(`#tab-${s}`).hidden = s !== scheda; });
   if (!D || D.vuoto) return;
   contatoriSchede();
-  if ($("#ultra-zero")) $("#ultra-zero").textContent = sloganUltra(); // una spunta può azzerare gli arretrati
+  intestazione(); // il titolo cambia con la pagina
   const attivo = document.activeElement, chiave = attivo && (attivo.dataset.id ? `[data-id="${attivo.dataset.id}"]` : attivo.id ? `#${attivo.id}` : "");
   const pannello = $(`#tab-${scheda}`);
   daDisegnare = [];
   const scartate = Object.values(D.scartate || {}).reduce((a, b) => a + b, 0);
-  pannello.innerHTML = CONTENUTO[scheda]() + (scartate ? `<p class="note">${plurale(scartate, "voce del registro aveva", "voci del registro avevano")} un formato inatteso e non ${scartate === 1 ? "è stata considerata" : "sono state considerate"}.</p>` : "");
+  const torna = PRINCIPALI.includes(scheda) ? "" : '<p class="torna"><button type="button" class="link" data-vai="menu">‹ Menu</button></p>';
+  pannello.classList.toggle("entra", $("#app").dataset.ultima !== scheda);
+  $("#app").dataset.ultima = scheda;
+  pannello.innerHTML = torna + CONTENUTO[scheda]() + (scartate ? `<p class="note">${plurale(scartate, "voce del registro aveva", "voci del registro avevano")} un formato inatteso e non ${scartate === 1 ? "è stata considerata" : "sono state considerate"}.</p>` : "");
   disegna(pannello);
   pannello.querySelectorAll("[data-ultimo]").forEach((el) => { el.scrollLeft = el.scrollWidth; }); // la mappa parte dai giorni più recenti
   if ($("#dettaglio").open) disegnaDettaglio(); // una spunta cambia anche il bottone del dettaglio
@@ -1495,6 +1547,7 @@ function mostra() {
 function applica(dati) {
   D = dati;
   fatti = new Set(Object.keys(dati.stato.fatti));
+  $("#app").classList.toggle("senza-dati", !!D.vuoto); // senza dati tema e profili restano in alto
   if (D.vuoto) {
     impostaTitolo(D.profilo ? D.profilo.nome : "Zaino");
     $("#aggiornato").textContent = "Nessun dato ancora scaricato.";
@@ -1503,12 +1556,7 @@ function applica(dati) {
     return;
   }
   caricaVisti();
-  const tabCircolari = document.querySelector('.tabs [data-tab="circolari"]');
-  tabCircolari.hidden = !D.circolari;
-  if (!D.circolari && scheda === "circolari") scheda = "oggi";
-  impostaTitolo("Zaino", D.studente ? "di " + D.studente : "");
-  const t = new Date(D.scaricato);
-  $("#aggiornato").textContent = `${D.classe ? "Classe " + D.classe + " · " : ""}aggiornato ${quando(D.scaricato) === "oggi" ? "oggi" : "il " + dataBreve(D.scaricato)} alle ${String(t.getHours()).padStart(2, "0")}:${String(t.getMinutes()).padStart(2, "0")}`;
+  if (!D.circolari && scheda === "circolari") scheda = "menu";
   mostra();
 }
 
@@ -1938,9 +1986,11 @@ document.addEventListener("change", (e) => {
   else if (el.name === "registro") { leggiModulo(); disegnaProfili(); }
   else if (el.dataset.cal) { calOpz[el.dataset.cal] = el.checked; aggiornaCalendario(); }
   else if (el.dataset.aggiornamento === "automatico") comandoAggiornamento("automatico", el);
-  else if (el.id === "tema") {
+  else if (el.id === "tema" || el.dataset.scegliTema) {
     temaScelto = applicaTema(el.value);
     try { localStorage.setItem("tema", temaScelto); } catch {}
+    $("#tema").value = temaScelto;
+    applicaMenu();
     impostaTitolo(...titoloAttuale);
     if (!$("#app").hidden) mostra(); // le scritte a punti del tema «Nothing» vanno messe o tolte
     comunicaTema();
@@ -1972,7 +2022,7 @@ function vaiA(nome, inCima = false) {
 let menuStretto = false;
 try { menuStretto = localStorage.getItem("menu-stretto") === "1"; } catch {}
 function applicaMenu() {
-  $("#app").classList.toggle("stretto", menuStretto);
+  $("#app").classList.toggle("stretto", menuStretto && !foglio()); // col «Foglio» il menu ha tre voci: non si riduce
   const b = $("#stringi-menu"), testo = menuStretto ? "Allarga il menu" : "Riduci il menu";
   b.setAttribute("aria-pressed", String(menuStretto));
   b.setAttribute("aria-label", testo);
@@ -1985,7 +2035,6 @@ document.addEventListener("click", (e) => {
   if (!el) return;
   if (el.dataset.tab) vaiA(el.dataset.tab);
   else if (el.dataset.vai) vaiA(el.dataset.vai, true);
-  else if (el.dataset.apriGiorno) { giornoAgenda = el.dataset.apriGiorno; meseAgenda = 0; vaiA("agenda", true); }
   else if (el.id === "stringi-menu") {
     menuStretto = !menuStretto;
     try { localStorage.setItem("menu-stretto", menuStretto ? "1" : "0"); } catch {}
@@ -1993,8 +2042,8 @@ document.addEventListener("click", (e) => {
     if (!$("#app").hidden) mostra(); // i grafici si ridisegnano sulla larghezza nuova
   }
   else if (el.id === "aggiorna" || el.dataset.aggiornaOra) aggiorna();
-  else if (el.dataset.settimana) { settimanaOrario = +el.dataset.settimana; oraOrario = null; mostra(); }
-  else if (el.dataset.cella) { oraOrario = el.dataset.cella; mostra(); }
+  else if (el.dataset.settimana) { settimanaOrario = +el.dataset.settimana; mostra(); }
+  else if (el.dataset.cella) apriOra(el.dataset.cella);
   else if (el.dataset.dividi !== undefined) dividiOra(el.dataset.dividi, el.dataset.materia);
   else if (el.dataset.aggiungiOra) aggiungiOra(+el.dataset.aggiungiOra);
   else if (el.dataset.togliOra) { leggiEditorOrario(); editorOrario.splice(+el.dataset.togliOra, 1); mostra(); }
@@ -2036,7 +2085,7 @@ document.addEventListener("click", (e) => {
   else if (el.id === "sim-aggiungi") { if (simVoto != null) { simulati.push({ materia: simMateria, voto: simVoto }); simVoto = null; mostra(); } }
   else if (el.id === "sim-azzera") { simulati = []; simVoto = null; mostra(); }
   else if (el.dataset.togli) { simulati.splice(+el.dataset.togli, 1); mostra(); }
-  else if (el.id === "apri-profili") apriProfili();
+  else if (el.id === "apri-profili" || el.dataset.apriProfili) apriProfili();
   else if (el.dataset.sync) comandoSync(el.dataset.sync);
   else if (el.dataset.aggiornamento && el.dataset.aggiornamento !== "automatico") comandoAggiornamento(el.dataset.aggiornamento, el);
   else if (el.dataset.vista) mostraVista(el.dataset.vista);
@@ -2062,7 +2111,7 @@ document.addEventListener("click", (e) => {
 
 // Il dettaglio di un compito si chiude anche toccando fuori dal riquadro (o con Esc, da solo).
 $("#dettaglio").addEventListener("click", (e) => { if (e.target === e.currentTarget) e.currentTarget.close(); });
-$("#dettaglio").addEventListener("close", () => { compitoAperto = null; });
+$("#dettaglio").addEventListener("close", () => { compitoAperto = null; oraOrario = null; });
 
 const etichetta = $("#tip");
 document.addEventListener("mousemove", (e) => {
@@ -2078,14 +2127,14 @@ document.addEventListener("mousemove", (e) => {
 let ritardo;
 window.addEventListener("resize", () => { clearTimeout(ritardo); ritardo = setTimeout(mostra, 150); });
 
-// Sul telefono i widget si vestono come l'app (tema «Ultra»: lattina bianca; gli altri: stile Nothing).
+// I widget del telefono sanno quale tema è scelto.
 function comunicaTema() {
   if (P && P.android) api("/api/tema", { tema: temaScelto }).catch(() => {});
 }
 
-// La scheda «Oggi» segue l'orologio: ogni minuto si ridisegna (lezione in corso, ore passate).
+// «Oggi» e l'orario seguono l'orologio: ogni minuto si ridisegnano (lezione in corso, ore passate).
 setInterval(() => {
-  if (scheda === "oggi" && D && !D.vuoto && !document.hidden && !$("#app").hidden) mostra();
+  if ((scheda === "oggi" || (scheda === "orario" && !editorOrario)) && D && !D.vuoto && !document.hidden && !$("#app").hidden) mostra();
 }, 60000);
 
 // Il conto alla rovescia del riquadro «Adesso» scorre ogni secondo; a zero la scheda si ridisegna (inizia l'ora dopo).
@@ -2099,7 +2148,7 @@ setInterval(() => {
 
 (async function avvio() {
   applicaMenu();
-  $("#tema").innerHTML = Object.entries(TEMI).map(([k, nome]) => `<option value="${k}"${k === temaScelto ? " selected" : ""}>${nome}</option>`).join("");
+  $("#tema").innerHTML = opzioniTema();
   try { const salvata = localStorage.getItem("scheda"); if (SCHEDE.includes(salvata)) scheda = salvata; } catch {}
   try {
     P = await api("/api/profili");

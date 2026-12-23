@@ -1,7 +1,17 @@
 # Novità
 
-## Prossima versione
+## 0.8.0
 
+- Grafica nuova, «Foglio», per PC e telefono: carta, una colonna sola, righe sottili e un calendario pulito (temi Automatico, Chiaro e Scuro).
+- Solo tre voci: **Oggi**, **Diario** e **Menu**. Voti, orario, compiti, circolari, assenze, carico di lavoro, PDF, profili e tema si aprono da «Menu».
+- «Oggi» dice subito come va: media, compiti per domani, verifiche, ore di assenza rimaste e cosa mettere nello zaino.
+- **Orario come in Untis**: un giorno per colonna, un blocco colorato per lezione, lungo quanto dura, con materia, docente e aula. Le ore doppie sono un blocco solo, le supplenze mostrano barrato chi doveva esserci, le ore annullate sono tratteggiate in rosso e una riga segna che ora è. Tocca un blocco per i dettagli.
+- **Più da leggere**: materie e testo dei compiti con un carattere da rivista, e i bottoni rispondono al tocco.
+- Il tema «Ultra» non c'è più: chi l'aveva scelto passa ad «Automatico», e i widget restano in stile Nothing.
+- **Medie con i pesi del registro**: su Argo un voto può valere il 50% o il 30%, e Zaino lo contava intero. Ora medie, «che voto mi serve» e simulatore tornano con quelle del registro, e accanto al voto è scritto quanto vale.
+- **Niente più «Telecomunicazioni / Educazione civica»**: le verifiche di un docente che fa anche educazione civica vanno alla sua materia (a educazione civica solo se il testo la nomina).
+- **Limite di assenze giusto anche sotto le vacanze**: le ore della settimana si prendono anche dal registro, non solo dalle due settimane di WebUntis (a Natale il limite risultava meno della metà).
+- **PDF**: quello della settimana elenca anche compiti e verifiche dei giorni senza lezioni; quello di tutti i compiti ripete la data su ogni riga; un docente non compare più due volte nella stessa ora.
 - **Compiti rifatti**: ogni compito è un riquadro con la spunta, la materia nel suo colore e il testo intero. Sotto ci sono le etichette prese dal testo stesso: pagine («Pag. 838–841»), esercizi («6 esercizi», «Es. 1–4»), capitoli, Teams o Classroom, quaderno. Se il testo non le dice, non ci sono: niente di inventato. In ogni giorno vengono prima i compiti da fare, poi quelli fatti, sbiaditi.
 - **Sul PC la settimana è a colonne**: la colonna di oggi è più larga e ha l'intestazione piena del colore del tema con scritto «Oggi», i giorni liberi sono stretti. Un compito scaduto e non fatto è rosso, con scritto «Scaduto».
 - **Una materia alla volta**: le pillole sotto la ricerca mostrano solo i compiti di quella materia, nella settimana, negli scaduti e in «Tutti i compiti da fare». Sul telefono stanno su una riga che scorre di lato.
@@ -9,7 +19,7 @@
 - **«Annulla» dopo una spunta**: quando spunti un compito compare per qualche secondo un avviso in basso con «Annulla», in tutte le schede.
 - **Scaduti con «Segna come fatto»**: gli scaduti degli ultimi giorni sono riquadri con la data e il bottone per spuntarli, e «Mostra anche i fatti» per rivedere quelli già spuntati.
 - **La mappa dell'anno più leggibile**: caselle più grandi sul PC e tutti i giorni scritti, da lunedì a sabato. La domenica compare solo se qualcosa scadeva di domenica.
-- **Il menu del PC è un pannello**, con accanto a «Compiti» quanti ne restano da fare.
+- Sul PC accanto a «Diario» c'è quanti compiti restano da fare.
 
 ## 0.7.2
 

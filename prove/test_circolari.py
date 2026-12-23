@@ -28,13 +28,13 @@ def circolare(id_, data, titolo="Circ_1 Prova"):
 
 class Lettura(unittest.TestCase):
     def test_pagina_vera(self):
-        lette = circolari.leggi_circolari(PAGINA, "SG28889")
+        lette = circolari.leggi_circolari(PAGINA, "SG00000")
         circolari.controlla_lettura(PAGINA, lette)
         self.assertEqual([c["numero"] for c in lette], [101, 100, 99, 98])
         uscita = lette[2]
         self.assertEqual(uscita["titolo"], "Uscita presso Fondazione Dalmine classe 5Aa")
         self.assertEqual((uscita["data"], uscita["classi"], uscita["etichette"]), ("2026-10-07T14:16", ["5Aa"], ["uscite"]))
-        self.assertEqual(uscita["link"], f"https://trasparenza-pa.net/?codcli=SG28889&opc={uscita['id']}")
+        self.assertEqual(uscita["link"], f"https://trasparenza-pa.net/?codcli=SG00000&opc={uscita['id']}")
         self.assertTrue(all(a["url"].startswith("https://trasparenza-pa.net/action/download.php?file_id=") for c in lette for a in c["allegati"]))
         self.assertIn("convocazioni", lette[0]["etichette"])
 
@@ -42,7 +42,7 @@ class Lettura(unittest.TestCase):
         with self.assertRaises(circolari.ErroreCircolari) as errore:
             circolari.controlla_lettura("<html>Manutenzione</html>", [])
         self.assertTrue(errore.exception.temporaneo)
-        lette = circolari.leggi_circolari(PAGINA, "SG28889")
+        lette = circolari.leggi_circolari(PAGINA, "SG00000")
         with self.assertRaisesRegex(circolari.ErroreCircolari, "lette 3 circolari su 4"):
             circolari.controlla_lettura(PAGINA, lette[:3])
 
@@ -55,7 +55,7 @@ class Lettura(unittest.TestCase):
         self.assertEqual(circolari.classi_citate("Uscita 5AA e 3B, non 2026 né A3"), ["5Aa", "3B"])
 
     def test_indirizzo_incollato(self):
-        self.assertEqual(circolari.da_indirizzo(" https://trasparenza-pa.net/?codcli=sg28889&node=5942145 "), ("SG28889", "5942145"))
+        self.assertEqual(circolari.da_indirizzo(" https://trasparenza-pa.net/?codcli=SG00000&node=5942145 "), ("SG00000", "5942145"))
         self.assertEqual(circolari.da_indirizzo("https://www.trasparenza-pa.net/?codcli=SC1"), ("SC1", ""))
         for sbagliato in ("https://example.com/?codcli=SC1", "trasparenza-pa.net/?codcli=SC1", "https://trasparenza-pa.net/?node=3",
                           "https://trasparenza-pa.net/?codcli=SC1&node=abc", "javascript:alert(1)"):

@@ -105,7 +105,8 @@ def genera(pagina, indice=0):
     impegni = [[Paragraph("Giorno", testa), Paragraph("Verifiche e promemoria", testa), Paragraph("Compiti da consegnare", testa)]]
     fatti = set((pagina.get("stato") or {}).get("fatti", {}))
     giorno_corrente = inizio
-    while giorno_corrente <= max(fine, inizio):
+    # Tutta la settimana, anche i giorni senza lezioni: un compito si può consegnare online pure in vacanza.
+    while giorno_corrente <= date.fromordinal(inizio.toordinal() + 6 - inizio.weekday()):
         iso = giorno_corrente.isoformat()
         promemoria = [p for p in pagina["promemoria"] if p["data"] == iso]
         compiti = [c for c in pagina["compiti"] if c["consegna"] == iso]
@@ -127,6 +128,8 @@ def genera(pagina, indice=0):
         ("TOPPADDING", (0, 0), (-1, -1), 4), ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
     ]))
 
+    # Il titolo arriva fin dove arrivano gli impegni elencati sotto.
+    fine = max([fine] + [g for g in (_giorno(x[c]) for c, k in (("data", "promemoria"), ("consegna", "compiti")) for x in pagina[k]) if 0 <= (g - inizio).days <= 6 - inizio.weekday()])
     periodo = f"dal {inizio.day}{'' if inizio.month == fine.month else ' ' + MESI[inizio.month - 1]} al {fine.day} {MESI[fine.month - 1]} {fine.year}"
     variazioni = sum(l["variazione"] for l in orario["lezioni"] if settimana["inizio"] <= l["data"] <= settimana["fine"])
     storia = [

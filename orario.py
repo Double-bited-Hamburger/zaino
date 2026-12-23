@@ -1,6 +1,7 @@
 """Converte l'orario grezzo di WebUntis, o quello scritto a mano nel profilo, in lezioni pronte da mostrare."""
 
 import re
+from collections import Counter
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 
@@ -159,6 +160,10 @@ def _lezione(periodo, nome, divisione=None):
         parti[e["type"]].append(nome(e["type"], e["id"]))
         if e.get("orgId") and e["type"] in previsti:
             previsti[e["type"]].append(nome(e["type"], e["orgId"]))
+    # WebUntis a volte elenca due volte lo stesso docente (o la stessa aula) nella stessa ora.
+    for elenco in (parti, previsti):
+        for tipo in elenco:
+            elenco[tipo] = list(dict.fromkeys(elenco[tipo]))
     materia = " / ".join(parti[MATERIA]) or str(periodo.get("lessonText") or "Lezione")
     if any(n.lower() in materia.lower() for n in config.ORARIO_NASCONDI):
         return None
@@ -216,6 +221,20 @@ def ore_settimanali(lezioni):
             per_settimana.setdefault(l.data - timedelta(days=l.data.weekday()), set()).add((l.data, l.inizio))
     piu_piena = max((len(ore) for ore in per_settimana.values()), default=0)
     return piu_piena if piu_piena >= 10 else None  # meno di così è una settimana di vacanza o un orario a metà
+
+
+def ore_firmate(lezioni):
+    """Quante ore ha una settimana piena secondo le lezioni firmate sul registro (None se non si sa).
+
+    WebUntis dà solo questa settimana e la prossima: sotto le vacanze sono mezze vuote, mentre il registro ha tutto l'anno.
+    Vale il numero più alto che torna almeno due volte: una settimana con ore straordinarie non conta.
+    """
+    per_settimana = {}
+    for l in lezioni:
+        per_settimana.setdefault(l.data - timedelta(days=l.data.weekday()), set()).add((l.data, l.ora))
+    conteggio = Counter(len(ore) for ore in per_settimana.values())
+    piena = max((n for n, volte in conteggio.items() if volte > 1), default=max(conteggio, default=0))
+    return piena if piena >= 10 else None
 
 
 def per_settimana(lezioni):

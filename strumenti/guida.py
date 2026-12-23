@@ -18,7 +18,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import config  # noqa: E402
 
 USCITA = Path(__file__).resolve().parent.parent / "Guida.pdf"
-ACCENTO, TESTO, GRIGIO, LINEA, TENUE = (colors.HexColor(c) for c in ("#2A78D6", "#1C2330", "#677084", "#E3E6EC", "#E6F0FC"))
+ACCENTO, TESTO, GRIGIO, LINEA, TENUE = (colors.HexColor(c) for c in ("#3F5F4A", "#26251F", "#6F6C62", "#E7E3DA", "#E9EDE5"))
 VERSIONE = config.VERSIONE.rsplit(".0", 1)[0] if config.VERSIONE.endswith(".0") else config.VERSIONE
 
 stile = {
@@ -65,7 +65,7 @@ def tabella(intestazione, righe, larghezze):
 
 def passi(voci):
     """La fila di riquadri numerati di «Come funziona»."""
-    celle = [[P(f'<font color="#2A78D6" size="15"><b>{i}</b></font><br/><b>{t}</b><br/><font color="#677084">{s}</font>', "cella") for i, (t, s) in enumerate(voci, 1)]]
+    celle = [[P(f'<font color="#3F5F4A" size="15"><b>{i}</b></font><br/><b>{t}</b><br/><font color="#6F6C62">{s}</font>', "cella") for i, (t, s) in enumerate(voci, 1)]]
     t = Table(celle, colWidths=[34 * mm] * len(voci))
     t.setStyle(TableStyle([
         ("BACKGROUND", (0, 0), (-1, -1), TENUE), ("VALIGN", (0, 0), (-1, -1), "TOP"),
@@ -84,8 +84,8 @@ flusso.append(Spacer(0, 8))
 
 titolo("In breve")
 paragrafo("Zaino è un'app per studenti. Legge il registro elettronico con il tuo account (Argo didUP, Nuvola oppure, in prova, "
-          "ClasseViva) e l'orario della classe da WebUntis, e mette tutto in un'unica pagina divisa in otto schede: Oggi, Agenda, "
-          "Compiti, Orario, Voti, Circolari, Carico di lavoro e Assenze. Gira sul PC (Windows, Linux, macOS) e come app Android; le due copie "
+          "ClasseViva) e l'orario della classe da WebUntis, e mette tutto in un'unica pagina con tre voci: Oggi, Diario e Menu. "
+          "Gira sul PC (Windows, Linux, macOS) e come app Android; le due copie "
           "si sincronizzano in Wi-Fi.")
 paragrafo("<b>Legge soltanto</b>: sul registro e su WebUntis non modifica nulla. <b>È tutto locale</b>: non c'è un server del progetto, "
           "né account, pubblicità o statistiche d'uso. Prima si chiamava «Parser Compiti».")
@@ -93,7 +93,7 @@ paragrafo("<b>Legge soltanto</b>: sul registro e su WebUntis non modifica nulla.
 titolo("Come funziona")
 passi([("Avvio", "zaino.exe (o avvia.sh) apre la pagina nel browser"), ("Download", "registro e orario, con le tue credenziali"),
        ("Estrazione", "verifiche, compiti, voti, assenze, lezioni"), ("Calcoli", "medie, carico di lavoro, ore perse"),
-       ("Pagina", "le sette schede, con spunte e grafici")])
+       ("Pagina", "Oggi, Diario e Menu, con spunte e grafici")])
 paragrafo("Entrando in un profilo (se i dati hanno più di mezz'ora) e ogni volta che premi «Aggiorna», l'app riscarica il registro e "
           "l'orario di questa settimana e della prossima. Le copie restano nella cartella del profilo, così la pagina si apre anche "
           "senza Internet.")
@@ -114,22 +114,19 @@ tabella(["Dove", "Come"], [
                    "config_locale.py, se l'hai creato). Sul telefono installa il nuovo APK sopra quello vecchio: i dati restano."],
 ], [28, 142])
 
-titolo("Le schede")
-tabella(["Scheda", "Cosa trovi"], [
-    ["Oggi", "Quattro numeri (compiti da fare, verifiche della settimana, giorni alla prossima verifica, media generale), "
-             "il riquadro «Adesso» con il conto alla rovescia alla fine dell'ora, l'orario del giorno con lo stato di ogni ora, "
-             "i compiti per il giorno dopo da spuntare, le verifiche in arrivo e gli ultimi voti. Sul PC diventa una plancia: "
-             "accanto ci sono anche i prossimi 14 giorni, le medie per materia, cosa fare adesso, il mese, le assenze e le ultime "
-             "circolari, ognuno con «Apri» per la scheda completa. Il bottone accanto al tema riduce il menu alle sole icone."],
-    ["Agenda", "Il calendario del mese con un puntino per ogni impegno: verifiche, compiti, variazioni d'orario, promemoria. "
-               "Tocchi un giorno e accanto vedi cosa c'è. Sotto, gli elenchi completi e il testo da copiare in Google Calendar."],
+titolo("Cosa c'è dove")
+tabella(["Pagina", "Cosa trovi"], [
+    ["Oggi", "«Come va» (media generale, compiti per il giorno dopo, verifiche in 7 giorni, ore di assenza rimaste), poi nei giorni "
+             "di scuola il riquadro «Adesso» e l'orario, i compiti da spuntare, le prossime verifiche, cosa mettere nello zaino e gli "
+             "ultimi voti."],
+    ["Diario", "Il calendario del mese con un puntino per ogni impegno: verifiche, compiti, variazioni d'orario, promemoria. "
+               "Tocchi un giorno e sotto vedi cosa c'è. In fondo, gli elenchi completi e il testo da copiare in Google Calendar."],
     ["Compiti", "La settimana come un planner: sul PC una colonna per giorno, sul telefono una striscia di giorni da toccare. "
                 "Spunti i compiti fatti, li puoi nascondere, cerchi per parola, scarichi il PDF. Gli scaduti restano in vista per "
                 f"{config.GIORNI_SCADUTI} giorni."],
-    ["Orario", "La griglia della settimana, che sta nello schermo anche sul telefono (sigle delle materie, nomi interi sul PC). "
-               "Ogni materia ha il suo colore; l'ora in corso è evidenziata, le variazioni hanno un bordo e un puntino. Tocchi "
-               "un'ora per vedere aula, docente e cosa è cambiato. «Cosa cambia» elenca supplenze, ore annullate e cambi d'aula. "
-               "C'è anche il PDF della settimana."],
+    ["Orario", "La settimana come in Untis: un giorno per colonna e un blocco colorato per lezione, con materia, docente e aula. "
+               "Le supplenze mostrano barrato chi doveva esserci, le ore annullate sono tratteggiate in rosso, una riga segna che "
+               "ora è. Tocchi un blocco per i dettagli. C'è anche il PDF della settimana."],
     ["Voti", "«Cosa fare adesso» (materie sotto il 6, in calo, verifiche vicine), una scheda per materia con mini-grafico, "
              "andamento, scritto/orale/pratico e voto minimo per restare al 6. Il simulatore «Che voto mi serve?» mostra subito "
              "come cambiano le medie. Grafici ed elenco completo in sezioni che si aprono."],
@@ -139,7 +136,8 @@ tabella(["Scheda", "Cosa trovi"], [
     ["Assenze", "Quante ore puoi ancora perdere, con la barra che diventa rossa dall'80% del limite e la previsione a fine "
                 "anno al ritmo di adesso. Poi assenze e ritardi da giustificare, ultimi eventi e ore perse per materia."],
 ], [32, 138])
-paragrafo("In alto a destra scegli il tema: Automatico (chiaro o scuro come il sistema), Scuro, Quaderno, Terminale, Nothing e Ultra.")
+paragrafo("Voti, Orario, Tutti i compiti, Circolari, Assenze e Carico di lavoro si aprono da <b>Menu</b>, dove ci sono anche il PDF dei "
+          "compiti, i Profili e il tema: Automatico (chiaro o scuro come il sistema), Chiaro, Scuro, Quaderno, Terminale e Nothing.")
 
 titolo("Profili e registri")
 elenco([
@@ -201,7 +199,7 @@ tabella(["Problema", "Cosa fare"], [
     ["La pagina non si apre", "Controlla che la finestra di zaino.exe (o del terminale di avvia.sh) sia ancora aperta; "
                               "altrimenti riaprilo. Aprire a mano 127.0.0.1:8765 non basta: serve il programma."],
     ["«Orario non aggiornato»", "WebUntis non ha risposto: il resto funziona, riprova più tardi con «Aggiorna»."],
-    ["Una verifica non compare", "Guarda tra i promemoria dell'Agenda: se è lì, aggiungi la parola usata dal professore a PAROLE_VERIFICA."],
+    ["Una verifica non compare", "Guarda tra i promemoria del Diario: se è lì, aggiungi la parola usata dal professore a PAROLE_VERIFICA."],
     ["La materia è sbagliata", "Aggiungi la sigla usata dal professore ad ALIAS_MATERIE."],
     ["Il telefono non trova il PC", "App del PC aperta con la sincronizzazione attiva, stessa rete (non quella «ospiti»), "
                                      "Zaino (o Python) consentito dal firewall sulle reti private (porta 8766)."],

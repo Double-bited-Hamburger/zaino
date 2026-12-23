@@ -71,15 +71,6 @@
                 android:textAllCaps="true"
                 android:textColor="@color/widget_testo"
                 android:textSize="12sp" />
-
-            <ImageView
-                android:id="@+id/linea"
-                android:layout_width="34dp"
-                android:layout_height="2dp"
-                android:layout_marginTop="6dp"
-                android:importantForAccessibility="no"
-                android:src="@drawable/ultra_linea"
-                android:visibility="gone" />
         </LinearLayout>
     </LinearLayout>
 </LinearLayout>

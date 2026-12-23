@@ -42,6 +42,7 @@ class Voto:
     tipo: str
     descrizione: str
     docente: str
+    peso: float = 1.0  # quanto conta nella media: su Argo un voto può valere il 50% o il 30% («numMedia»)
 
 
 @dataclass
@@ -137,16 +138,24 @@ def _materia_promemoria(item, dashboard):
     """Il promemoria non ha la materia: si parte dalle materie del docente e,
     se sono più di una, si sceglie quella nominata nel testo."""
     materie = materie_per_sigla(dashboard)
+    testo = _pulisci(item.get("desAnnotazioni")).lower()
     candidate = []
     for prof in voci(dashboard, "listaDocentiClasse"):
         if prof.get("pk") and prof.get("pk") == item.get("pkDocente") and isinstance(prof.get("materie"), list):
             candidate = [materie[a] for a in prof["materie"] if isinstance(a, str) and a in materie]
+    # Educazione civica è trasversale: ce l'hanno quasi tutti i docenti, oltre alla loro materia.
+    # Vale solo se il testo la nomina, o se il docente non ha altro.
+    civica = [m for m in candidate if "civica" in m.lower()]
+    if civica and re.search(r"\bcivica\b|\bed\.?\s*civ", testo):
+        return _nome_materia(civica[0])
+    if len(civica) < len(candidate):
+        candidate = [m for m in candidate if m not in civica]
     if len(candidate) == 1:
         return _nome_materia(candidate[0])
 
-    testo = _pulisci(item.get("desAnnotazioni")).lower()
     for alias, materia in config.ALIAS_MATERIE.items():
-        if re.search(rf"\b{re.escape(alias.lower())}\b", testo):
+        # Se si sanno le materie del docente, la sigla vale solo per una di quelle.
+        if (not candidate or materia in candidate) and re.search(rf"\b{re.escape(alias.lower())}\b", testo):
             return _nome_materia(materia)
     parole = _parole(testo)
     punteggi = {m: len(parole & _parole(f"{m} {_nome_materia(m)}")) for m in candidate or materie.values()}
@@ -154,6 +163,16 @@ def _materia_promemoria(item, dashboard):
     migliori = [m for m, punti in punteggi.items() if punti == migliore]
     if migliore and len(migliori) == 1:
         return _nome_materia(migliori[0])
+    # Ultimo indizio: di quale di queste materie ha firmato lezione quel giorno.
+    giorno = _data(item.get("datGiorno"))
+    firmate = {
+        v.get("materia")
+        for v in voci(dashboard, "registro")
+        if item.get("pkDocente") and v.get("pkDocente") == item.get("pkDocente") and _data(v.get("datGiorno")) == giorno
+    }
+    quel_giorno = [m for m in candidate if m in firmate]
+    if len(quel_giorno) == 1:
+        return _nome_materia(quel_giorno[0])
     return " / ".join(_nome_materia(m) for m in candidate)
 
 
@@ -219,7 +238,10 @@ def voti(dashboard, scartate=None, in_media=True):
             valore = item.get("valore") or 0
             if isinstance(valore, bool) or not isinstance(valore, (int, float)) or valore > 10:
                 raise ValueError("valore del voto non valido")
-            conta = valore > 0 and item.get("faMenoMedia") != "S" and item.get("numMedia") != 0
+            peso = item.get("numMedia")
+            conta = valore > 0 and item.get("faMenoMedia") != "S" and peso != 0
+            if isinstance(peso, bool) or not isinstance(peso, (int, float)) or not 0 < peso <= 10:
+                peso = 1  # Nuvola e ClasseViva non lo indicano
             if not giorno or conta != in_media:
                 continue
             materia = _nome_materia(item.get("desMateria"))
@@ -234,6 +256,7 @@ def voti(dashboard, scartate=None, in_media=True):
                     tipo=TIPI_VOTO.get(_pulisci(item.get("codVotoPratico")), ""),
                     descrizione=_pulisci(item.get("descrizioneProva")) or _pulisci(item.get("desCommento")),
                     docente=_docente(item.get("docente")),
+                    peso=float(peso),
                 )
             )
         except ERRORI_DATI:

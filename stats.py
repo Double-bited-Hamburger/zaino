@@ -4,6 +4,7 @@ import math
 from collections import Counter
 from dataclasses import dataclass
 from datetime import timedelta
+from fractions import Fraction
 
 import config
 
@@ -14,7 +15,8 @@ GIORNI = ["Lunedì", "Martedì", "Mercoledì", "Giovedì", "Venerdì", "Sabato",
 class StatMateria:
     materia: str
     numero: int
-    somma: float
+    somma: float  # di voto × peso
+    peso: float  # somma dei pesi: la media è somma / peso
     media: float
     minimo: float
     massimo: float
@@ -34,11 +36,20 @@ def _media(valori):
     return sum(valori) / len(valori) if valori else None
 
 
-def _andamento(valori):
-    recenti, precedenti = valori[-config.VOTI_RECENTI :], valori[: -config.VOTI_RECENTI]
+def _media_voti(voti):
+    """La media come la fa il registro: ogni voto conta per il suo peso."""
+    if not voti:
+        return None
+    # Conti esatti: un 6 pieno non deve diventare 5,999999 (e quindi un'insufficienza) per i decimali dei pesi.
+    pesi = [Fraction(str(v.peso)) for v in voti]
+    return float(sum(Fraction(v.valore) * p for v, p in zip(voti, pesi)) / sum(pesi))
+
+
+def _andamento(voti):
+    recenti, precedenti = voti[-config.VOTI_RECENTI :], voti[: -config.VOTI_RECENTI]
     if not precedenti:
         return ""
-    differenza = _media(recenti) - _media(precedenti)
+    differenza = _media_voti(recenti) - _media_voti(precedenti)
     if differenza > config.SOGLIA_ANDAMENTO:
         return "su"
     if differenza < -config.SOGLIA_ANDAMENTO:
@@ -46,13 +57,14 @@ def _andamento(valori):
     return "stabile"
 
 
-def voto_necessario(valori, obiettivo=None):
-    """Voto minimo alla prossima prova perché la media arrivi (o resti) all'obiettivo.
+def voto_necessario(valori, obiettivo=None, pesi=None):
+    """Voto minimo alla prossima prova (che vale il 100%) perché la media arrivi (o resti) all'obiettivo.
 
     Può uscire dalla scala dei voti: sopra 10 una prova non basta, sotto 1 va bene qualsiasi voto.
     """
     obiettivo = config.SUFFICIENZA if obiettivo is None else obiettivo
-    serve = obiettivo * (len(valori) + 1) - sum(valori)
+    pesi = [1] * len(valori) if pesi is None else pesi
+    serve = obiettivo * (sum(pesi) + 1) - sum(v * p for v, p in zip(valori, pesi))
     return math.ceil(serve * 4 - 1e-9) / 4  # arrotondato al quarto di voto superiore
 
 
@@ -68,16 +80,17 @@ def per_materia(voti):
             StatMateria(
                 materia=materia,
                 numero=len(valori),
-                somma=sum(valori),
-                media=_media(valori),
+                somma=sum(v.valore * v.peso for v in lista),
+                peso=sum(v.peso for v in lista),
+                media=_media_voti(lista),
                 minimo=min(valori),
                 massimo=max(valori),
-                media_scritto=_media([v.valore for v in lista if v.tipo == "Scritto"]),
-                media_orale=_media([v.valore for v in lista if v.tipo == "Orale"]),
-                media_pratico=_media([v.valore for v in lista if v.tipo == "Pratico"]),
+                media_scritto=_media_voti([v for v in lista if v.tipo == "Scritto"]),
+                media_orale=_media_voti([v for v in lista if v.tipo == "Orale"]),
+                media_pratico=_media_voti([v for v in lista if v.tipo == "Pratico"]),
                 ultimo=valori[-1],
-                andamento=_andamento(valori),
-                minimo_sufficienza=voto_necessario(valori),
+                andamento=_andamento(lista),
+                minimo_sufficienza=voto_necessario(valori, pesi=[v.peso for v in lista]),
             )
         )
     return sorted(risultati, key=lambda s: s.media)
@@ -97,23 +110,23 @@ def distribuzione(voti):
 def per_mese(voti):
     mesi = {}
     for voto in voti:
-        mesi.setdefault(voto.data.strftime("%Y-%m"), []).append(voto.valore)
-    return [{"mese": mese, "media": _media(v), "numero": len(v)} for mese, v in sorted(mesi.items())]
+        mesi.setdefault(voto.data.strftime("%Y-%m"), []).append(voto)
+    return [{"mese": mese, "media": _media_voti(v), "numero": len(v)} for mese, v in sorted(mesi.items())]
 
 
 def per_tipo(voti):
     tipi = {}
     for voto in voti:
-        tipi.setdefault(voto.tipo or "Altro", []).append(voto.valore)
-    return [{"tipo": tipo, "media": _media(v), "numero": len(v)} for tipo, v in sorted(tipi.items())]
+        tipi.setdefault(voto.tipo or "Altro", []).append(voto)
+    return [{"tipo": tipo, "media": _media_voti(v), "numero": len(v)} for tipo, v in sorted(tipi.items())]
 
 
 def per_periodo(voti, periodi):
-    """`periodi`: lista di (descrizione, inizio, fine)."""
+    """`periodi`: lista di (descrizione, inizio, fine). La media del periodo è quella delle medie di materia, come in pagella."""
     risultati = []
     for descrizione, inizio, fine in periodi:
-        valori = [v.valore for v in voti if inizio <= v.data <= fine]
-        risultati.append({"periodo": descrizione, "media": _media(valori), "numero": len(valori)})
+        scelti = [v for v in voti if inizio <= v.data <= fine]
+        risultati.append({"periodo": descrizione, "media": media_generale(per_materia(scelti)), "numero": len(scelti)})
     return risultati
 
 
