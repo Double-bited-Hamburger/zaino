@@ -69,6 +69,10 @@ class MainActivity : Activity() {
                     apri(Intent(Intent.ACTION_VIEW, indirizzo))  // i collegamenti esterni vanno al browser
                     return true
                 }
+                if (indirizzo.path == INSTALLA) {
+                    installaAggiornamento()
+                    return true
+                }
                 if (indirizzo.path in PDF) {
                     apriPdf(indirizzo.toString())  // la WebView non sa mostrare i PDF: li apre il lettore del telefono
                     return true
@@ -131,6 +135,14 @@ class MainActivity : Activity() {
         }
     }
 
+    /** L'APK che il server ha scaricato e controllato (aggiornamenti.py): lo installa Android, dopo la tua conferma. */
+    private fun installaAggiornamento() {
+        val file = File(filesDir, "aggiornamenti/zaino.apk")
+        if (!file.isFile) return
+        val uri = FileProvider.getUriForFile(this, "$packageName.file", file)
+        apri(Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/vnd.android.package-archive").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+    }
+
     private fun apri(intento: Intent) {
         try {
             startActivity(intento)
@@ -141,5 +153,6 @@ class MainActivity : Activity() {
 
     private companion object {
         val PDF = setOf("/api/pdf", "/api/esporta-compiti")
+        const val INSTALLA = "/installa-apk" // lo stesso di web/app.js
     }
 }

@@ -1,5 +1,10 @@
 # Novità
 
+## 0.8.1
+
+- **L'app Android si aggiorna da dentro**: quando esce una versione nuova te lo dice in alto. Tocchi «Aggiorna ora», Zaino scarica l'APK da GitHub, ne controlla l'impronta SHA-256 e apre l'installazione di Android, dove confermi. La prima volta Android chiede di permettere a Zaino di installare app. I dati restano. Da Profili → Aggiornamenti puoi controllare subito o spegnere il controllo.
+- Chi ha la 0.8.0 o una versione precedente installa questa a mano un'ultima volta, dalle Release.
+
 ## 0.8.0
 
 - Grafica nuova, «Foglio», per PC e telefono: carta, una colonna sola, righe sottili e un calendario pulito (temi Automatico, Chiaro e Scuro).

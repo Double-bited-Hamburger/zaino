@@ -5,6 +5,9 @@
     <!-- Avvisi di nuovi voti, verifiche, compiti e cambi d'orario (Lavori.kt). -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
+    <!-- Per l'aggiornamento scaricato dall'app: Android chiede comunque il permesso e la conferma. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+
     <!-- Niente backup: nei dati dell'app ci sono voti e credenziali dei registri. -->
     <application
         android:name=".App"
@@ -64,7 +67,7 @@
                 android:resource="@xml/widget_adesso_info" />
         </receiver>
 
-        <!-- Serve solo a passare i PDF generati al lettore PDF del telefono. -->
+        <!-- Passa i PDF generati al lettore del telefono e l'APK di un aggiornamento all'installazione di Android. -->
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.file"

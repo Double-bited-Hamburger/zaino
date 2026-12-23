@@ -3,9 +3,9 @@
 L'app Android è la stessa app del PC: dentro c'è lo stesso codice Python (incorporato con Chaquopy) e la stessa pagina. Funziona da sola, anche fuori casa: scarica dai registri con le credenziali del profilo.
 
 ## Scaricare l'APK già pronto
-1. Dal telefono apri **[zaino-0.8.0.apk](https://github.com/Double-bited-Hamburger/zaino/releases/download/0.8.0/zaino-0.8.0.apk)** (o scegli una versione nelle [Release](../../releases)).
+1. Dal telefono apri **[zaino-0.8.1.apk](https://github.com/Double-bited-Hamburger/zaino/releases/download/0.8.1/zaino-0.8.1.apk)** (o scegli una versione nelle [Release](../../releases)).
 2. Apri il file scaricato; Android chiede di consentire l'installazione dal browser: consentila.
-3. Fatto. Per aggiornare, scarica il nuovo APK e installalo sopra: i dati restano.
+3. Fatto. Quando esce una versione nuova l'app te lo dice in alto: tocca «Aggiorna ora», scarica l'APK, ne controlla l'impronta e apre l'installazione di Android, dove confermi (la prima volta va permesso a Zaino di installare app). I dati restano. Da «Profili» → «Aggiornamenti» puoi controllare quando vuoi o spegnere il controllo.
 
 Non serve costruire nulla: le istruzioni qui sotto servono solo a chi vuole farselo da sé.
 

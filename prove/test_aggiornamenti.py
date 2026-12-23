@@ -1,4 +1,5 @@
-"""Prove degli aggiornamenti: il controllo su GitHub e zaino.exe che si sostituisce (con GitHub e file finti)."""
+"""Prove degli aggiornamenti: il controllo su GitHub, zaino.exe che si sostituisce e l'APK che il telefono scarica
+(con GitHub e file finti)."""
 
 import hashlib
 import tempfile
@@ -37,9 +38,11 @@ class Risposta:
         return False
 
 
-def release(versione="0.9.0", con_exe=True):
+def release(versione="0.9.0", con_exe=True, con_impronta_apk=True):
     file = [{"name": "zaino.exe", "browser_download_url": "https://x/zaino.exe"},
             {"name": "zaino.exe.sha256", "browser_download_url": "https://x/zaino.exe.sha256"}] if con_exe else []
+    if con_impronta_apk:
+        file.append({"name": f"zaino-{versione}.apk.sha256", "browser_download_url": "https://x/a.apk.sha256"})
     return {"tag_name": versione, "html_url": f"https://github.com/x/releases/tag/{versione}",
             "assets": [{"name": f"zaino-{versione}.apk", "browser_download_url": "https://x/a.apk"}, *file]}
 
@@ -117,10 +120,6 @@ class Controllo(Base):
         self.assertIsNone(aggiornamenti.stato()["errore"])  # non riprova subito a ogni apertura
         self.assertNotIn(aggiornamenti.ULTIMA, self.chiamate)
 
-    def test_telefono(self):
-        with mock.patch.object(aggiornamenti.config, "ANDROID", True):
-            self.assertEqual(aggiornamenti.stato(), {"disponibile": False})
-
 
 class Installa(Base):
     def setUp(self):
@@ -163,6 +162,52 @@ class Installa(Base):
         with self.assertRaisesRegex(ErroreAggiornamento, "Download non riuscito"):
             aggiornamenti.installa()
         self.assertEqual(sorted(p.name for p in self.exe.parent.iterdir()), ["zaino.exe"])
+
+
+class Telefono(Base):
+    def setUp(self):
+        super().setUp()
+        self.enterContext(mock.patch.object(aggiornamenti.config, "ANDROID", True))
+        self.apk = self.cartella / "aggiornamenti" / "zaino.apk"
+
+    def test_scarica_e_aspetta_la_conferma(self):
+        self.github()
+        stato = aggiornamenti.stato()
+        self.assertTrue(stato["installabile"] and stato["telefono"])
+        self.assertFalse(stato["scaricata"])
+        self.assertEqual(aggiornamenti.scarica_apk(), "0.9.0")
+        self.assertEqual(self.apk.read_bytes(), NUOVO)
+        self.assertEqual([p.name for p in self.apk.parent.iterdir()], ["zaino.apk"])
+        self.assertTrue(aggiornamenti.stato()["scaricata"])
+
+    def test_dopo_l_installazione_l_apk_si_cancella(self):
+        self.github()
+        aggiornamenti.stato()
+        aggiornamenti.scarica_apk()
+        with mock.patch.object(aggiornamenti.config, "VERSIONE", "0.9.0"):
+            self.assertFalse(aggiornamenti.stato()["scaricata"])
+        self.assertFalse(self.apk.exists())
+
+    def test_impronta_sbagliata(self):
+        self.github(impronta="0" * 64)
+        aggiornamenti.stato()
+        with self.assertRaisesRegex(ErroreAggiornamento, "non corrisponde"):
+            aggiornamenti.scarica_apk()
+        self.assertEqual(list(self.apk.parent.iterdir()), [])
+
+    def test_download_interrotto(self):
+        self.github()
+        aggiornamenti.stato()
+        self.github(errore=True)
+        with self.assertRaisesRegex(ErroreAggiornamento, "Download non riuscito"):
+            aggiornamenti.scarica_apk()
+        self.assertFalse(self.apk.exists())
+
+    def test_release_senza_impronta(self):
+        self.github(release(con_impronta_apk=False))
+        self.assertFalse(aggiornamenti.stato()["installabile"])
+        with self.assertRaisesRegex(ErroreAggiornamento, "Non c'è"):
+            aggiornamenti.scarica_apk()
 
 
 if __name__ == "__main__":

@@ -38,7 +38,7 @@ ALIAS_MATERIE = {
 import os
 import sys
 
-VERSIONE = "0.8.0"
+VERSIONE = "0.8.1"
 
 # Porta su cui gira l'app sul tuo PC (http://127.0.0.1:PORTA). L'app ascolta solo su questo dispositivo.
 PORTA = int(os.environ.get("PORT") or 8765)

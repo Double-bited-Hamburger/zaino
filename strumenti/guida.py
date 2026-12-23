@@ -110,8 +110,9 @@ tabella(["Dove", "Come"], [
                       "mentre usi l'app."],
     ["Telefono", "Scarica l'APK dalle Release del progetto su GitHub, aprilo e consenti l'installazione. Serve Android 7 o "
                  "successivo. Installa l'APK solo da lì: uno preso altrove potrebbe essere stato modificato."],
-    ["Aggiornare", "Sul PC scarica la versione nuova in una cartella nuova e copiaci la sottocartella <b>profili</b> (e il tuo "
-                   "config_locale.py, se l'hai creato). Sul telefono installa il nuovo APK sopra quello vecchio: i dati restano."],
+    ["Aggiornare", "zaino.exe e l'app Android dicono in alto quando esce una versione nuova: tocca «Aggiorna ora» (sul "
+                   "telefono poi confermi l'installazione). Se avvii l'app con Python, scarica la versione nuova e copiaci la "
+                   "sottocartella <b>profili</b> (e il tuo config_locale.py, se l'hai creato). I dati restano."],
 ], [28, 142])
 
 titolo("Cosa c'è dove")

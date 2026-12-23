@@ -1655,7 +1655,7 @@ async function mostraVista(nome) {
 // Niente maiuscola automatica né correttore nei dati di accesso: sul telefono cambierebbero «mario.rossi» in «Mario.rossi».
 const SENZA_CORRETTORE = 'autocorrect="off" spellcheck="false" autocomplete="off"';
 
-let A = null; // {disponibile, versione, nuova: {versione, pagina}, installabile, exe, automatico, controllato, errore}
+let A = null; // {disponibile, versione, nuova: {versione, pagina}, installabile, scaricata, telefono, exe, automatico, controllato, errore}
 let installando = null; // la versione che si sta installando
 
 // «Più tardi» rimanda l'avviso di quella versione fino a domani.
@@ -1664,8 +1664,12 @@ function rimandato() {
   try { return localStorage.getItem(chiaveRimandato()) === new Date().toISOString().slice(0, 10); } catch { return false; }
 }
 
+// Sul telefono l'APK scaricato non passa dal server: l'app intercetta questo indirizzo e apre l'installazione di Android.
+const INSTALLA_APK = "/installa-apk";
+
 function bottoneAggiorna(piccolo) {
-  if (installando) return `<button type="button" class="btn${piccolo ? " small" : ""}" disabled>Aggiorno a ${esc(installando)}…</button>`;
+  if (installando) return `<button type="button" class="btn${piccolo ? " small" : ""}" disabled>${A.telefono ? "Scarico" : "Aggiorno a"} ${esc(installando)}…</button>`;
+  if (A.scaricata) return `<a class="btn${piccolo ? " small" : ""}" href="${INSTALLA_APK}">Installa</a>`;
   return A.installabile
     ? `<button type="button" class="btn${piccolo ? " small" : ""}" data-aggiornamento="installa">Aggiorna ora</button>`
     : `<a class="btn${piccolo ? " small" : ""}" href="${esc(A.nuova.pagina)}" target="_blank" rel="noopener">Scarica dalla pagina delle Release</a>`;
@@ -1678,8 +1682,8 @@ function disegnaAvvisoAggiornamento() {
   el.hidden = !mostra;
   if (!mostra) return;
   el.innerHTML = installando
-    ? `<span>Scarico e installo Zaino ${esc(installando)}: tra qualche secondo l'app si riapre da sola.</span>`
-    : `<span>È disponibile <strong>Zaino ${esc(A.nuova.versione)}</strong> (hai la ${esc(A.versione)}). <a href="${esc(A.nuova.pagina)}" target="_blank" rel="noopener">Cosa cambia</a></span>
+    ? `<span>${A.telefono ? `Scarico Zaino ${esc(installando)}: tra poco Android ti chiede di confermare.` : `Scarico e installo Zaino ${esc(installando)}: tra qualche secondo l'app si riapre da sola.`}</span>`
+    : `<span>${A.scaricata ? `<strong>Zaino ${esc(A.nuova.versione)}</strong> è scaricata: manca solo la tua conferma.` : `È disponibile <strong>Zaino ${esc(A.nuova.versione)}</strong> (hai la ${esc(A.versione)}).`} <a href="${esc(A.nuova.pagina)}" target="_blank" rel="noopener">Cosa cambia</a></span>
       ${bottoneAggiorna(true)}<button type="button" class="btn ghost small" data-aggiornamento="dopo">Più tardi</button>`;
 }
 
@@ -1689,7 +1693,7 @@ function riquadroAggiornamenti() {
   const stato = A.nuova ? `<p>È disponibile <strong>Zaino ${esc(A.nuova.versione)}</strong>. <a href="${esc(A.nuova.pagina)}" target="_blank" rel="noopener">Cosa cambia</a></p>`
     : `<p>Hai l'ultima versione: <strong>Zaino ${esc(A.versione)}</strong>.</p>`;
   return `<div class="box pad modulo"><h2>Aggiornamenti</h2>${stato}
-    <p class="muted">${A.errore ? esc(A.errore) : quando}${A.nuova && !A.exe ? " Scarica la versione nuova e mettila al posto di questa cartella: profili e dati restano." : ""}</p>
+    <p class="muted">${A.errore ? esc(A.errore) : quando}${A.nuova && !A.exe && !A.telefono ? " Scarica la versione nuova e mettila al posto di questa cartella: profili e dati restano." : ""}</p>
     <label class="interruttore"><input type="checkbox" data-aggiornamento="automatico"${A.automatico ? " checked" : ""}> Controlla da solo una volta al giorno (chiede sempre prima di scaricare)</label>
     <div class="segmenti">${A.nuova ? bottoneAggiorna(true) : ""}<button type="button" class="btn ghost small" data-aggiornamento="controlla">Controlla ora</button></div></div>`;
 }
@@ -1710,7 +1714,12 @@ async function comandoAggiornamento(azione, el) {
       installando = A.nuova.versione;
       ridisegnaAggiornamenti();
       await api("/api/aggiornamenti", { azione });
-      return attendiVersioneNuova();
+      if (!A.telefono) return attendiVersioneNuova();
+      installando = null;
+      A.scaricata = true;
+      ridisegnaAggiornamenti();
+      location.href = INSTALLA_APK;
+      return;
     }
     A = await api("/api/aggiornamenti", azione === "automatico" ? { azione, attivo: el.checked } : { azione });
     avviso(azione === "controlla" && !A.errore && !A.nuova ? `Hai già l'ultima versione (${A.versione}).` : "");

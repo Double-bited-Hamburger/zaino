@@ -1,4 +1,5 @@
-"""Aggiornamenti dell'app: controlla le Release su GitHub e, per zaino.exe, si sostituisce con la versione nuova.
+"""Aggiornamenti dell'app: controlla le Release su GitHub; zaino.exe si sostituisce con la versione nuova,
+il telefono scarica l'APK e lo passa ad Android, che chiede conferma prima di installarlo.
 
 Non scarica mai niente da solo: il controllo (una volta al giorno, se attivo) dice solo se c'è una versione nuova,
 e l'installazione parte quando l'utente la chiede dalla pagina.
@@ -23,8 +24,9 @@ ULTIMA = f"https://api.github.com/repos/{REPOSITORY}/releases/latest"
 TIMEOUT = 20
 UN_GIORNO = 86400
 RIPROVA = 3600  # se GitHub non risponde, il controllo automatico riprova dopo un'ora
-MASSIMO = 300 * 1024 * 1024  # un eseguibile più grande di così non è il nostro
+MASSIMO = 300 * 1024 * 1024  # un file più grande di così non è il nostro
 FILE = (Path(config.DATI_DIR) if config.DATI_DIR else Path(__file__).parent) / "cache" / "aggiornamenti.json"
+_SCARICO = threading.Lock()  # un download dell'APK per volta: scrivono tutti nello stesso file
 
 
 class ErroreAggiornamento(Exception):
@@ -41,6 +43,11 @@ def eseguibile():
     return Path(sys.executable) if config.EXE else None
 
 
+def apk_scaricato():
+    """Dove il telefono tiene l'APK in attesa di installarlo (MainActivity.kt e res/xml/percorsi.xml lo cercano lì)."""
+    return FILE.parent.parent / "aggiornamenti" / "zaino.apk"
+
+
 def _ultima_release():
     risposta = requests.get(ULTIMA, headers={"Accept": "application/vnd.github+json"}, timeout=TIMEOUT)
     risposta.raise_for_status()
@@ -50,15 +57,17 @@ def _ultima_release():
         raise ValueError("versione illeggibile")
     file = {a.get("name"): a.get("browser_download_url") for a in dati.get("assets") or [] if isinstance(a, dict)}
     exe = "zaino.exe"  # senza versione nel nome: il file sul PC resta lo stesso da un aggiornamento all'altro
+    apk = f"zaino-{versione}.apk"  # l'APK invece ha la versione nel nome (apk.yml)
     return {"versione": versione, "pagina": str(dati.get("html_url") or f"https://github.com/{REPOSITORY}/releases"),
-            "exe": file.get(exe), "impronta": file.get(f"{exe}.sha256")}
+            "exe": file.get(exe), "impronta": file.get(f"{exe}.sha256"),
+            "apk": file.get(apk), "impronta_apk": file.get(f"{apk}.sha256")}
 
 
 def stato(forza=False):
     """Versione in uso, versione nuova (se c'è) e impostazioni. Con forza=True chiede a GitHub anche se l'ha fatto da poco."""
-    if config.ANDROID:
-        return {"disponibile": False}  # sul telefono l'APK si aggiorna dalla pagina delle Release
     salvato = archivio.leggi(FILE) or {}
+    if config.ANDROID:
+        _pulisci_apk(salvato)
     automatico = salvato.get("automatico", True) is not False
     adesso = time.time()
     errore = None
@@ -74,15 +83,18 @@ def stato(forza=False):
     ultima = salvato.get("ultima") if isinstance(salvato.get("ultima"), dict) else None
     nuova = ultima if ultima and numeri(ultima.get("versione")) > numeri(config.VERSIONE) else None
     controllato = salvato.get("controllato")
+    pacchetto = ("apk", "impronta_apk") if config.ANDROID else ("exe", "impronta")
     return {
         "disponibile": True,
         "versione": config.VERSIONE,
         "automatico": automatico,
         "controllato": datetime.fromtimestamp(controllato).isoformat(timespec="minutes") if controllato else None,
         "nuova": {"versione": nuova["versione"], "pagina": nuova["pagina"]} if nuova else None,
-        # Sostituirsi da solo lo sa fare solo zaino.exe; da Python si scarica a mano la versione nuova.
-        "installabile": bool(nuova and nuova.get("exe") and nuova.get("impronta") and eseguibile()),
+        # Si installano da qui zaino.exe e l'app Android; chi la avvia con Python scarica a mano la versione nuova.
+        "installabile": bool(nuova and all(nuova.get(k) for k in pacchetto) and (config.ANDROID or eseguibile())),
         "exe": bool(eseguibile()),
+        "telefono": config.ANDROID,
+        "scaricata": bool(config.ANDROID and nuova and salvato.get("scaricata") == nuova["versione"] and apk_scaricato().is_file()),
         "errore": errore,
     }
 
@@ -108,6 +120,53 @@ def _scarica(url, destinazione):
     return impronta.hexdigest()
 
 
+def _scarica_controllato(url, url_impronta, destinazione):
+    """Scarica url in destinazione; se non torna con l'impronta pubblicata non lascia niente e solleva un errore."""
+    try:
+        attesa = requests.get(url_impronta, timeout=TIMEOUT)
+        attesa.raise_for_status()
+        attesa = attesa.text.split()[0].strip().lower() if attesa.text.split() else ""
+        if not re.fullmatch(r"[0-9a-f]{64}", attesa):
+            raise ErroreAggiornamento("L'impronta della versione nuova è illeggibile: aggiornamento annullato.")
+        if _scarica(url, destinazione) != attesa:
+            raise ErroreAggiornamento("Il file scaricato non corrisponde alla sua impronta: aggiornamento annullato.")
+    except requests.RequestException:  # prima di OSError, di cui è una sottoclasse
+        destinazione.unlink(missing_ok=True)
+        raise ErroreAggiornamento("Download non riuscito: controlla la connessione e riprova.") from None
+    except (ErroreAggiornamento, OSError):
+        destinazione.unlink(missing_ok=True)
+        raise
+
+
+def scarica_apk():
+    """Sul telefono: scarica l'APK nuovo e ne controlla l'impronta. Installarlo spetta ad Android, che chiede conferma
+    e rifiuta un APK firmato con una chiave diversa da quella dell'app installata."""
+    with _SCARICO:
+        ultima = (archivio.leggi(FILE) or {}).get("ultima") or {}
+        if not config.ANDROID or not ultima.get("apk") or not ultima.get("impronta_apk") or numeri(ultima.get("versione")) <= numeri(config.VERSIONE):
+            raise ErroreAggiornamento("Non c'è un aggiornamento da installare.")
+        apk = apk_scaricato()
+        parziale = apk.with_name("zaino.parziale")
+        try:
+            apk.parent.mkdir(parents=True, exist_ok=True)
+            _scarica_controllato(ultima["apk"], ultima["impronta_apk"], parziale)
+            parziale.replace(apk)
+        except OSError:
+            raise ErroreAggiornamento("Non riesco a salvare l'aggiornamento: controlla lo spazio libero sul telefono.") from None
+        salvato = archivio.leggi(FILE) or {}  # riletto: nel frattempo può essere cambiato
+        salvato["scaricata"] = ultima["versione"]
+        archivio.scrivi(FILE, salvato)
+        return ultima["versione"]
+
+
+def _pulisci_apk(salvato):
+    """Sul telefono: l'APK di una versione ormai installata si cancella (pesa decine di MB)."""
+    if salvato.get("scaricata") and numeri(salvato["scaricata"]) <= numeri(config.VERSIONE):
+        apk_scaricato().unlink(missing_ok=True)
+        del salvato["scaricata"]
+        archivio.scrivi(FILE, salvato)
+
+
 def installa():
     """Scarica zaino.exe nuovo, ne controlla l'impronta, prende il posto di quello in uso e lo avvia.
 
@@ -120,21 +179,8 @@ def installa():
         raise ErroreAggiornamento("Non c'è un aggiornamento da installare.")
     nuovo, vecchio = exe.with_name(f"{exe.stem}.nuovo.exe"), exe.with_name(f"{exe.stem}.vecchio.exe")
     try:
-        attesa = requests.get(ultima["impronta"], timeout=TIMEOUT)
-        attesa.raise_for_status()
-        attesa = attesa.text.split()[0].strip().lower() if attesa.text.split() else ""
-        if not re.fullmatch(r"[0-9a-f]{64}", attesa):
-            raise ErroreAggiornamento("L'impronta della versione nuova è illeggibile: aggiornamento annullato.")
-        if _scarica(ultima["exe"], nuovo) != attesa:
-            raise ErroreAggiornamento("Il file scaricato non corrisponde alla sua impronta: aggiornamento annullato.")
-    except requests.RequestException:
-        nuovo.unlink(missing_ok=True)
-        raise ErroreAggiornamento("Download non riuscito: controlla la connessione e riprova.") from None
-    except ErroreAggiornamento:
-        nuovo.unlink(missing_ok=True)
-        raise
+        _scarica_controllato(ultima["exe"], ultima["impronta"], nuovo)
     except OSError:
-        nuovo.unlink(missing_ok=True)
         raise ErroreAggiornamento(f"Non riesco a scrivere nella cartella di {exe.name}: scarica la versione nuova dalla pagina delle Release.") from None
     try:
         vecchio.unlink(missing_ok=True)

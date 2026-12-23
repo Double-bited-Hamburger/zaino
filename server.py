@@ -310,6 +310,9 @@ class Gestore(BaseHTTPRequestHandler):
         if azione != "installa":
             return self._rispondi(400, {"errore": "Richiesta non valida."})
         try:
+            if config.ANDROID:
+                # Il telefono scarica soltanto: l'app resta aperta e, senza BLOCCO, la pagina continua a rispondere.
+                return self._rispondi(200, {"ok": True, "versione": aggiornamenti.scarica_apk()})
             with BLOCCO:  # niente scaricamenti dal registro a metà mentre l'app si sostituisce
                 versione = aggiornamenti.installa()
         except aggiornamenti.ErroreAggiornamento as errore:

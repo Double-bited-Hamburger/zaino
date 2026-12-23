@@ -14,7 +14,7 @@ Argo · Nuvola · ClasseViva · WebUntis, sul PC e sul telefono. Tutto in locale
 ![Python 3.12+](https://img.shields.io/badge/Python-3.12%2B-3776AB?logo=python&logoColor=white)
 [![Licenza MIT](https://img.shields.io/badge/licenza-MIT-blue)](LICENSE)
 
-**[🪟 Scarica per Windows](https://github.com/Double-bited-Hamburger/zaino/releases/download/0.8.0/zaino.exe)** &nbsp;·&nbsp; **[📱 Scarica per Android](https://github.com/Double-bited-Hamburger/zaino/releases/download/0.8.0/zaino-0.8.0.apk)** &nbsp;·&nbsp; **[💻 Linux e macOS](#-installazione-sul-pc)** &nbsp;·&nbsp; **[📖 Guida (PDF)](Guida.pdf)**
+**[🪟 Scarica per Windows](https://github.com/Double-bited-Hamburger/zaino/releases/download/0.8.1/zaino.exe)** &nbsp;·&nbsp; **[📱 Scarica per Android](https://github.com/Double-bited-Hamburger/zaino/releases/download/0.8.1/zaino-0.8.1.apk)** &nbsp;·&nbsp; **[💻 Linux e macOS](#-installazione-sul-pc)** &nbsp;·&nbsp; **[📖 Guida (PDF)](Guida.pdf)**
 
 </div>
 
@@ -43,9 +43,9 @@ E inoltre:
 
 | | |
 | --- | --- |
-| 🪟 **Windows** | **[Scarica zaino.exe (0.8.0)](https://github.com/Double-bited-Hamburger/zaino/releases/download/0.8.0/zaino.exe)** e aprilo con un doppio clic: non serve installare niente. Si aggiorna da solo, chiedendoti prima. |
-| 📱 **Android** | **[Scarica l'APK (0.8.0)](https://github.com/Double-bited-Hamburger/zaino/releases/download/0.8.0/zaino-0.8.0.apk)**: aprilo dal telefono e consenti l'installazione. Serve Android 7 o successivo. |
-| 💻 **Linux e macOS** (o Windows con Python) | Scarica il codice dalla [pagina della versione](../../releases/tag/0.8.0) («Source code (zip)») e segui [Installazione sul PC](#-installazione-sul-pc). |
+| 🪟 **Windows** | **[Scarica zaino.exe (0.8.1)](https://github.com/Double-bited-Hamburger/zaino/releases/download/0.8.1/zaino.exe)** e aprilo con un doppio clic: non serve installare niente. Si aggiorna da solo, chiedendoti prima. |
+| 📱 **Android** | **[Scarica l'APK (0.8.1)](https://github.com/Double-bited-Hamburger/zaino/releases/download/0.8.1/zaino-0.8.1.apk)**: aprilo dal telefono e consenti l'installazione. Serve Android 7 o successivo. Poi si aggiorna dall'app, chiedendoti prima. |
+| 💻 **Linux e macOS** (o Windows con Python) | Scarica il codice dalla [pagina della versione](../../releases/tag/0.8.1) («Source code (zip)») e segui [Installazione sul PC](#-installazione-sul-pc). |
 
 > [!WARNING]
 > Installa l'APK solo dalle [Release](../../releases), dove ogni versione ha la sua impronta SHA-256: uno preso altrove potrebbe essere stato modificato per rubare le password.
@@ -64,6 +64,7 @@ Si collega soltanto a:
 | 🏫 | Il registro del tuo profilo: `portaleargo.it`, `nuvola.madisoft.it` oppure `web.spaggiari.eu` | per scaricare i tuoi dati con le tue credenziali |
 | 🕒 | `*.webuntis.com` (facoltativo) | per l'orario della classe, in accesso anonimo |
 | 🍎 | `itunes.apple.com` (solo per Argo) | per leggere il numero di versione dell'app Argo, che Argo richiede; non riceve dati tuoi |
+| 📦 | `github.com` (si può spegnere) | per controllare una volta al giorno se c'è una versione nuova e scaricarla quando lo chiedi |
 | 🏠 | Il tuo PC o telefono, nella rete di casa (facoltativo) | per la sincronizzazione, cifrata, che non passa da Internet |
 
 🔑 Le password dei registri restano sul dispositivo:
@@ -83,14 +84,14 @@ Si collega soltanto a:
 
 ## 💻 Installazione sul PC
 
-**Windows**: scarica **[zaino.exe](https://github.com/Double-bited-Hamburger/zaino/releases/download/0.8.0/zaino.exe)** e aprilo con un doppio clic. Non serve Python. Profili e dati stanno in `%APPDATA%\Zaino`. Quando esce una versione nuova Zaino te lo dice in alto («Aggiorna ora» / «Più tardi») e, se vuoi, si aggiorna da solo; da Profili → Aggiornamenti puoi controllare quando vuoi o spegnere il controllo.
+**Windows**: scarica **[zaino.exe](https://github.com/Double-bited-Hamburger/zaino/releases/download/0.8.1/zaino.exe)** e aprilo con un doppio clic. Non serve Python. Profili e dati stanno in `%APPDATA%\Zaino`. Quando esce una versione nuova Zaino te lo dice in alto («Aggiorna ora» / «Più tardi») e, se vuoi, si aggiorna da solo; da Profili → Aggiornamenti puoi controllare quando vuoi o spegnere il controllo.
 
 > [!NOTE]
 > La prima volta Windows può mostrare «Windows ha protetto il PC», perché il programma non ha una firma a pagamento: clicca *Ulteriori informazioni* → *Esegui comunque*. L'impronta SHA-256 di ogni versione è nel file `zaino.exe.sha256` della Release.
 
 **Linux e macOS** (o Windows, se preferisci partire dal codice). Serve [Python](https://www.python.org/downloads/) 3.12 o successivo.
 
-1. ⬇️ Scarica il codice dalla [pagina della versione](../../releases/tag/0.8.0) («Source code (zip)») e scompattalo in una cartella.
+1. ⬇️ Scarica il codice dalla [pagina della versione](../../releases/tag/0.8.1) («Source code (zip)») e scompattalo in una cartella.
 2. ▶️ Avvialo:
    - **Windows**: doppio clic su `avvia.bat`;
    - **Linux e macOS**: da un terminale aperto nella cartella, `./avvia.sh` (oppure `sh avvia.sh`).
