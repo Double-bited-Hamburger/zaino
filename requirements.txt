@@ -1,5 +1,5 @@
 requests==2.34.2
-python-dotenv==1.2.4
+python-dotenv==1.2.5
 reportlab==5.1.0
 cryptography==50.0.2
 keyring==25.7.0
